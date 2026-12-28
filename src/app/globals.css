@@ -1,0 +1,143 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #f3f7f8;
+  --bg-elev: #ffffff;
+  --ink: #143038;
+  --muted: #5d757c;
+  --line: #d7e4e7;
+  --teal: #0f8f9d;
+  --teal-deep: #0b6d78;
+  --teal-soft: #e5f5f7;
+  --lime: #c5e34a;
+  --lime-deep: #8fb322;
+  --coral: #e07a5f;
+  --shadow: 0 10px 30px rgba(16, 48, 56, 0.08);
+  --nav: #ffffff;
+}
+
+.dark {
+  --bg: #0c1619;
+  --bg-elev: #132226;
+  --ink: #e7f2f4;
+  --muted: #9bb0b6;
+  --line: #24383e;
+  --teal: #3cb8c4;
+  --teal-deep: #7ad4dc;
+  --teal-soft: #16343a;
+  --lime: #d4ef6a;
+  --lime-deep: #c5e34a;
+  --coral: #f0a08c;
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+  --nav: #101c20;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-elev: var(--bg-elev);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-teal: var(--teal);
+  --color-teal-deep: var(--teal-deep);
+  --color-teal-soft: var(--teal-soft);
+  --color-lime: var(--lime);
+  --color-lime-deep: var(--lime-deep);
+  --color-coral: var(--coral);
+  --font-sans: var(--font-arabic);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-arabic), "IBM Plex Sans Arabic", sans-serif;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+input,
+select,
+textarea {
+  color: var(--ink);
+}
+
+::placeholder {
+  color: var(--muted);
+}
+
+.card {
+  background: var(--bg-elev);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  box-shadow: var(--shadow);
+}
+
+.field {
+  width: 100%;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  border-radius: 14px;
+  padding: 0.7rem 0.85rem;
+  outline: none;
+}
+
+.field:focus {
+  border-color: var(--teal);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--teal) 20%, transparent);
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border-radius: 999px;
+  padding: 0.65rem 1rem;
+  font-weight: 600;
+  border: 0;
+  cursor: pointer;
+}
+
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: var(--teal);
+  color: white;
+}
+
+.btn-lime {
+  background: var(--lime);
+  color: #1c2a10;
+}
+
+.btn-ghost {
+  background: var(--teal-soft);
+  color: var(--teal-deep);
+}
+
+.btn-danger {
+  background: color-mix(in srgb, var(--coral) 16%, transparent);
+  color: var(--coral);
+}
+
+.chart-ltr {
+  direction: ltr;
+}

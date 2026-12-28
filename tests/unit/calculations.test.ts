@@ -1,0 +1,162 @@
+import { describe, expect, it } from "vitest";
+import { recipePerServing, remaining, scaleNutrients, sumNutrients } from "../../src/lib/calc/nutrition";
+import { mifflinStJeor, suggestTargets, tdeeFromBmr } from "../../src/lib/calc/tdee";
+import { comparePerformance, epley1Rm, suggestProgression } from "../../src/lib/calc/progression";
+import { formatLastTime } from "../../src/lib/exercise-media";
+import { analyzeBodyComposition, delta } from "../../src/lib/calc/compare";
+import { parseInbodyText } from "../../src/lib/ocr";
+import { displayToKg, kgToDisplay } from "../../src/lib/units";
+
+describe("nutrition scaling", () => {
+  it("scales a per-100g food to 150g", () => {
+    const scaled = scaleNutrients({
+      basis: "per_100g",
+      quantity: 150,
+      unit: "g",
+      base: { calories: 200, protein_g: 10, carbs_g: 20, fat_g: 8 },
+    });
+    expect(scaled).toEqual({ calories: 300, protein_g: 15, carbs_g: 30, fat_g: 12 });
+  });
+
+  it("keeps manual values unchanged", () => {
+    const scaled = scaleNutrients({
+      basis: "manual",
+      quantity: 1,
+      unit: "serving",
+      base: { calories: 420, protein_g: 30, carbs_g: 40, fat_g: 12 },
+    });
+    expect(scaled.calories).toBe(420);
+  });
+
+  it("sums macros and remaining targets", () => {
+    const total = sumNutrients([
+      { calories: 300, protein_g: 15, carbs_g: 30, fat_g: 12 },
+      { calories: 200, protein_g: 20, carbs_g: 10, fat_g: 5 },
+    ]);
+    expect(total.calories).toBe(500);
+    expect(remaining(total.protein_g, 120)).toBe(85);
+  });
+
+  it("computes recipe nutrition per serving", () => {
+    const per = recipePerServing(
+      [
+        { calories: 200, protein_g: 10, carbs_g: 20, fat_g: 4 },
+        { calories: 100, protein_g: 8, carbs_g: 6, fat_g: 2 },
+      ],
+      2,
+    );
+    expect(per).toEqual({ calories: 150, protein_g: 9, carbs_g: 13, fat_g: 3 });
+  });
+});
+
+describe("tdee suggestion", () => {
+  it("uses Mifflin-St Jeor for a male", () => {
+    expect(mifflinStJeor({ sex: "male", weightKg: 80, heightCm: 180, age: 30 })).toBe(1780);
+    expect(tdeeFromBmr(1780, "sedentary")).toBeCloseTo(2136);
+  });
+
+  it("suggests a deficit for cutting and does not apply it automatically", () => {
+    const suggestion = suggestTargets({
+      sex: "male",
+      weightKg: 80,
+      heightCm: 180,
+      age: 30,
+      activity: "moderate",
+      goal: "cut",
+      rateKgPerWeek: 0.5,
+    });
+    expect(suggestion.tdee).toBe(Math.round(1780 * 1.55));
+    expect(suggestion.calories).toBeLessThan(suggestion.tdee);
+    expect(suggestion.protein_g).toBe(160);
+  });
+});
+
+describe("progression", () => {
+  const target = { sets: 3, repsMin: 8, repsMax: 12 };
+
+  it("does not suggest more weight unless every target rep was hit", () => {
+    const suggestion = suggestProgression(
+      [
+        { reps: 12, weight_kg: 20, is_done: true, good_form: true, rpe: 7 },
+        { reps: 11, weight_kg: 20, is_done: true, good_form: true, rpe: 8 },
+        { reps: 10, weight_kg: 20, is_done: true, good_form: true, rpe: 8 },
+      ],
+      target,
+    );
+    expect(suggestion.action).toBe("increase_reps");
+  });
+
+  it("suggests weight increase only after all max reps and good form", () => {
+    const suggestion = suggestProgression(
+      [
+        { reps: 12, weight_kg: 20, is_done: true, good_form: true, rpe: 7 },
+        { reps: 12, weight_kg: 20, is_done: true, good_form: true, rpe: 8 },
+        { reps: 12, weight_kg: 20, is_done: true, good_form: true, rpe: 8 },
+      ],
+      target,
+    );
+    expect(suggestion.action).toBe("increase_weight");
+  });
+
+  it("holds weight when form was poor even if reps were hit", () => {
+    const suggestion = suggestProgression(
+      [
+        { reps: 12, weight_kg: 20, is_done: true, good_form: false, rpe: 7 },
+        { reps: 12, weight_kg: 20, is_done: true, good_form: true, rpe: 7 },
+        { reps: 12, weight_kg: 20, is_done: true, good_form: true, rpe: 7 },
+      ],
+      target,
+    );
+    expect(suggestion.action).toBe("hold");
+  });
+
+  it("compares previous and current performance", () => {
+    expect(comparePerformance({ weight: 20, reps: 10 }, { weight: 20, reps: 12 })).toContain("تكرارات أكثر");
+    expect(epley1Rm(20, 10)).toBeCloseTo(26.7);
+  });
+
+  it("holds the weight when the last reps were taken to failure", () => {
+    const suggestion = suggestProgression(
+      [
+        { reps: 12, weight_kg: 20, is_done: true, good_form: true, rpe: null, rir: 0 },
+        { reps: 12, weight_kg: 20, is_done: true, good_form: true, rpe: null, rir: 1 },
+        { reps: 12, weight_kg: 20, is_done: true, good_form: true, rpe: null, rir: 1 },
+      ],
+      target,
+    );
+    expect(suggestion.action).toBe("hold");
+  });
+
+  it("formats last time for the set logger", () => {
+    expect(formatLastTime(20, 10)).toBe("آخر مرة: 20 كجم × 10");
+  });
+});
+
+describe("comparisons and inbody analysis", () => {
+  it("computes absolute and percent change", () => {
+    expect(delta(82, 80)).toEqual({ absolute: 2, percent: 2.5 });
+  });
+
+  it("does not treat weight gain as fat gain when muscle rose and fat fell", () => {
+    const text = analyzeBodyComposition(
+      { weight_kg: 81, smm_kg: 35, body_fat_mass_kg: 16, pbf: 19.8 },
+      { weight_kg: 80, smm_kg: 34, body_fat_mass_kg: 17, pbf: 21.2 },
+    );
+    expect(text).toContain("الكتلة العضلية ارتفعت");
+    expect(text).toContain("الدهون انخفضت");
+  });
+
+  it("parses inbody labels from extracted text", () => {
+    const parsed = parseInbodyText("Weight 80.2\nSMM 34.1\nBody Fat Mass 16.4\nPBF 20.4\nBMI 24.7\nInBody Score 78");
+    expect(parsed.weight_kg).toBe(80.2);
+    expect(parsed.smm_kg).toBe(34.1);
+    expect(parsed.pbf).toBe(20.4);
+  });
+});
+
+describe("units", () => {
+  it("stores metric and converts for display", () => {
+    expect(kgToDisplay(10, "lb")).toBeCloseTo(22.046, 2);
+    expect(displayToKg(22.046226218, "lb")).toBeCloseTo(10, 3);
+  });
+});

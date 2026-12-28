@@ -1,0 +1,307 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { createClient } from "@/lib/supabase/client";
+import { useApp } from "@/components/providers/AppProviders";
+import { ProgressRing } from "@/components/ui/ProgressRing";
+import { TrendChart } from "@/components/charts/TrendChart";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { adherencePercent, remaining, sumNutrients } from "@/lib/calc/nutrition";
+import { addDaysISO, endOfWeek, formatArabicDate, formatNumber, formatShortDate, startOfWeek, todayISO } from "@/lib/format";
+import { kgToDisplay, weightUnitLabel } from "@/lib/units";
+import { n } from "@/lib/db";
+import type { BodyLog, InbodyReport, MealEntry, WorkoutSession } from "@/lib/types";
+import { errorMessage } from "@/lib/errors";
+
+export default function DashboardPage() {
+  const { profile, toast } = useApp();
+  const [meals, setMeals] = useState<MealEntry[]>([]);
+  const [weekMeals, setWeekMeals] = useState<MealEntry[]>([]);
+  const [prevMeals, setPrevMeals] = useState<MealEntry[]>([]);
+  const [monthMeals, setMonthMeals] = useState<MealEntry[]>([]);
+  const [logs, setLogs] = useState<BodyLog[]>([]);
+  const [sessions, setSessions] = useState<WorkoutSession[]>([]);
+  const [sessionVolume, setSessionVolume] = useState<{ date: string; volume: number }[]>([]);
+  const [inbody, setInbody] = useState<InbodyReport[]>([]);
+  const [loading, setLoading] = useState(true);
+  const today = todayISO();
+
+  useEffect(() => {
+    if (!profile) return;
+    const supabase = createClient();
+    const weekStart = startOfWeek(today, profile.week_start_day);
+    const weekEnd = endOfWeek(today, profile.week_start_day);
+    const prevStart = addDaysISO(weekStart, -7);
+    const prevEnd = addDaysISO(weekStart, -1);
+    const from = addDaysISO(today, -55);
+
+    async function load() {
+      setLoading(true);
+      try {
+        const [mealRes, weekRes, prevRes, monthRes, logRes, sessionRes, inbodyRes] = await Promise.all([
+          supabase.from("meal_entries").select("*").eq("entry_date", today),
+          supabase.from("meal_entries").select("*").gte("entry_date", weekStart).lte("entry_date", weekEnd),
+          supabase.from("meal_entries").select("*").gte("entry_date", prevStart).lte("entry_date", prevEnd),
+          supabase.from("meal_entries").select("*").gte("entry_date", from).lte("entry_date", today),
+          supabase.from("body_logs").select("*").order("logged_on", { ascending: true }),
+          supabase.from("workout_sessions").select("*").gte("session_date", from).eq("status", "completed"),
+          supabase.from("inbody_reports").select("*").order("report_date", { ascending: true }),
+        ]);
+        for (const res of [mealRes, weekRes, prevRes, monthRes, logRes, sessionRes, inbodyRes]) {
+          if (res.error) throw res.error;
+        }
+        setMeals((mealRes.data ?? []) as MealEntry[]);
+        setWeekMeals((weekRes.data ?? []) as MealEntry[]);
+        setPrevMeals((prevRes.data ?? []) as MealEntry[]);
+        setMonthMeals((monthRes.data ?? []) as MealEntry[]);
+        setLogs((logRes.data ?? []) as BodyLog[]);
+        const completed = (sessionRes.data ?? []) as WorkoutSession[];
+        setSessions(completed);
+        setInbody((inbodyRes.data ?? []) as InbodyReport[]);
+        const sessionIds = completed.map((session) => session.id);
+        if (sessionIds.length) {
+          const { data: exerciseRows } = await supabase.from("workout_session_exercises").select("id, session_id").in("session_id", sessionIds);
+          const exerciseIds = (exerciseRows ?? []).map((row) => row.id as string);
+          const { data: setRows } = exerciseIds.length
+            ? await supabase.from("workout_sets").select("session_exercise_id, weight_kg, reps, is_done").in("session_exercise_id", exerciseIds).eq("is_done", true)
+            : { data: [] };
+          const volumeBySession = new Map<string, number>();
+          for (const row of exerciseRows ?? []) {
+            const volume = (setRows ?? [])
+              .filter((set) => set.session_exercise_id === row.id)
+              .reduce((sum, set) => sum + n(set.weight_kg) * n(set.reps), 0);
+            volumeBySession.set(row.session_id as string, (volumeBySession.get(row.session_id as string) ?? 0) + volume);
+          }
+          setSessionVolume(
+            completed
+              .slice()
+              .sort((a, b) => a.session_date.localeCompare(b.session_date))
+              .map((session) => ({ date: formatShortDate(session.session_date), volume: Math.round(volumeBySession.get(session.id) ?? 0) })),
+          );
+        } else {
+          setSessionVolume([]);
+        }
+      } catch (err) {
+        toast(errorMessage(err, "تعذر تحميل لوحة التحكم"), "err");
+      } finally {
+        setLoading(false);
+      }
+    }
+    void load();
+  }, [profile, toast, today]);
+
+  const todayTotals = useMemo(() => sumNutrients(meals.map(normalizeMeal)), [meals]);
+  const weekTotals = useMemo(() => sumNutrients(weekMeals.map(normalizeMeal)), [weekMeals]);
+  const prevTotals = useMemo(() => sumNutrients(prevMeals.map(normalizeMeal)), [prevMeals]);
+
+  if (!profile || loading) {
+    return <p className="py-10 text-center text-muted">جارٍ تحميل لوحة التحكم...</p>;
+  }
+
+  const weekStart = startOfWeek(today, profile.week_start_day);
+  const weekEnd = endOfWeek(today, profile.week_start_day);
+  const weekSessions = sessions.filter((s) => s.session_date >= weekStart && s.session_date <= weekEnd);
+  const prevWeekSessions = sessions.filter((s) => s.session_date >= addDaysISO(weekStart, -7) && s.session_date < weekStart);
+  const lastWeight = [...logs].reverse().find((log) => log.weight_kg != null);
+  const lastMeasure = logs.at(-1);
+  const unit = profile.weight_unit;
+
+  const calorieDays = last30Calories(monthMeals, today);
+  const weightSeries = logs
+    .filter((log) => log.weight_kg != null)
+    .slice(-30)
+    .map((log) => ({
+      date: formatShortDate(log.logged_on),
+      weight: kgToDisplay(n(log.weight_kg), unit),
+    }));
+
+  const proteinByDay = averageProteinByWeek(monthMeals, profile.week_start_day);
+  const adherence = [
+    { name: "سعرات", value: adherencePercent(todayTotals.calories, profile.calorie_target) },
+    { name: "بروتين", value: adherencePercent(todayTotals.protein_g, n(profile.protein_target_g)) },
+    { name: "كارب", value: adherencePercent(todayTotals.carbs_g, n(profile.carbs_target_g)) },
+    { name: "دهون", value: adherencePercent(todayTotals.fat_g, n(profile.fat_target_g)) },
+  ];
+
+  const workoutTrend = sessionVolume.slice(-12);
+
+  const calorieDelta = weekTotals.calories - prevTotals.calories;
+  const workoutDelta = weekSessions.length - prevWeekSessions.length;
+
+  return (
+    <div className="space-y-4">
+      <section className="overflow-hidden rounded-[28px] bg-teal p-5 text-white shadow">
+        <div className="text-sm text-white/80">{formatArabicDate(today)}</div>
+        <h1 className="mt-1 text-2xl font-bold">واصل التقدم</h1>
+        <p className="mt-1 text-sm text-white/85">ملخص يومك وأسبوعك من بياناتك المسجّلة فقط.</p>
+        <div className="mt-4 grid grid-cols-3 gap-2 text-center">
+          <HeroStat label="المستهلك" value={formatNumber(todayTotals.calories, 1)} />
+          <HeroStat label="الهدف" value={formatNumber(profile.calorie_target)} />
+          <HeroStat label="المتبقي" value={formatNumber(remaining(todayTotals.calories, profile.calorie_target), 1)} />
+        </div>
+      </section>
+
+      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <MacroCard title="البروتين" consumed={todayTotals.protein_g} target={n(profile.protein_target_g)} unit="غ" />
+        <MacroCard title="الكربوهيدرات" consumed={todayTotals.carbs_g} target={n(profile.carbs_target_g)} unit="غ" />
+        <MacroCard title="الدهون" consumed={todayTotals.fat_g} target={n(profile.fat_target_g)} unit="غ" />
+        <div className="card flex items-center justify-between p-4">
+          <div>
+            <div className="text-sm text-muted">تمارين هذا الأسبوع</div>
+            <div className="mt-1 text-2xl font-bold">{weekSessions.length}</div>
+            <div className="text-xs text-muted">مقابل {prevWeekSessions.length} الأسبوع السابق</div>
+          </div>
+          <ProgressRing value={Math.min(100, weekSessions.length * 20)} label={String(weekSessions.length)} sub="جلسة" />
+        </div>
+      </section>
+
+      <section className="grid gap-3 sm:grid-cols-3">
+        <InfoCard
+          title="آخر وزن"
+          value={
+            lastWeight
+              ? `${formatNumber(kgToDisplay(n(lastWeight.weight_kg), unit) ?? 0, 1)} ${weightUnitLabel(unit)}`
+              : "لا يوجد"
+          }
+          hint={lastWeight ? formatArabicDate(lastWeight.logged_on, false) : "سجّل قياساً من صفحة الجسم"}
+        />
+        <InfoCard
+          title="آخر تحديث للقياسات"
+          value={lastMeasure ? formatArabicDate(lastMeasure.logged_on, false) : "لا يوجد"}
+          hint={lastMeasure?.notes || "لم تُسجَّل ملاحظات"}
+        />
+        <InfoCard
+          title="مقارنة الأسبوع"
+          value={`${calorieDelta >= 0 ? "+" : ""}${formatNumber(calorieDelta)} سعرة`}
+          hint={`التمارين: ${workoutDelta >= 0 ? "+" : ""}${workoutDelta} عن الأسبوع السابق`}
+        />
+      </section>
+
+      <section className="grid gap-3 lg:grid-cols-2">
+        <ChartCard title="تطور الوزن" href="/body">
+          <TrendChart data={weightSeries} xKey="date" yKey="weight" />
+        </ChartCard>
+        <ChartCard title="السعرات اليومية" href="/nutrition">
+          <TrendChart data={calorieDays} xKey="date" yKey="calories" kind="bar" color="var(--lime-deep)" />
+        </ChartCard>
+        <ChartCard title="متوسط البروتين الأسبوعي" href="/analytics">
+          <TrendChart data={proteinByDay} xKey="date" yKey="protein" />
+        </ChartCard>
+        <ChartCard title="الالتزام بأهداف اليوم" href="/nutrition">
+          <TrendChart data={adherence} xKey="name" yKey="value" kind="bar" />
+        </ChartCard>
+        <ChartCard title="أداء التمارين" href="/workouts/history">
+          {workoutTrend.length ? (
+            <TrendChart data={workoutTrend} xKey="date" yKey="volume" />
+          ) : (
+            <EmptyState title="لا توجد جلسات مكتملة بعد" hint="ابدأ تمرين اليوم من صفحة التمارين" />
+          )}
+        </ChartCard>
+        <div className="card p-4">
+          <h2 className="font-bold">آخر تقرير InBody</h2>
+          {inbody.length ? (
+            <div className="mt-3 space-y-1 text-sm">
+              <p>التاريخ: {formatArabicDate(inbody.at(-1)!.report_date, false)}</p>
+              <p>العضل: {inbody.at(-1)!.smm_kg ?? "—"} كغ</p>
+              <p>الدهون: {inbody.at(-1)!.body_fat_mass_kg ?? "—"} كغ</p>
+              <Link href="/inbody" className="inline-block pt-2 font-semibold text-teal">
+                عرض التقارير
+              </Link>
+            </div>
+          ) : (
+            <EmptyState title="لا توجد تقارير بعد" />
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function normalizeMeal(meal: MealEntry) {
+  return {
+    calories: n(meal.calories),
+    protein_g: n(meal.protein_g),
+    carbs_g: n(meal.carbs_g),
+    fat_g: n(meal.fat_g),
+  };
+}
+
+function last30Calories(meals: MealEntry[], today: string) {
+  const map = new Map<string, number>();
+  for (const meal of meals) {
+    map.set(meal.entry_date, (map.get(meal.entry_date) ?? 0) + n(meal.calories));
+  }
+  const days = [];
+  for (let i = 29; i >= 0; i -= 1) {
+    const date = addDaysISO(today, -i);
+    days.push({ date: formatShortDate(date), calories: Math.round(map.get(date) ?? 0) });
+  }
+  return days;
+}
+
+function averageProteinByWeek(meals: MealEntry[], weekStartDay: number) {
+  const daily = new Map<string, number>();
+  for (const meal of meals) {
+    daily.set(meal.entry_date, (daily.get(meal.entry_date) ?? 0) + n(meal.protein_g));
+  }
+  const weeks = new Map<string, { sum: number; days: number }>();
+  for (const [date, protein] of daily) {
+    const week = startOfWeek(date, weekStartDay);
+    const current = weeks.get(week) ?? { sum: 0, days: 0 };
+    current.sum += protein;
+    current.days += 1;
+    weeks.set(week, current);
+  }
+  return [...weeks.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([date, value]) => ({ date: formatShortDate(date), protein: Math.round(value.sum / value.days) }));
+}
+
+function HeroStat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-2xl bg-white/12 px-2 py-3">
+      <div className="text-xs text-white/75">{label}</div>
+      <div className="text-lg font-bold">{value}</div>
+    </div>
+  );
+}
+
+function MacroCard({ title, consumed, target, unit }: { title: string; consumed: number; target: number; unit: string }) {
+  return (
+    <div className="card p-4">
+      <div className="text-sm text-muted">{title}</div>
+      <div className="mt-1 text-xl font-bold">
+        <span dir="ltr">{formatNumber(consumed, 1)} / {formatNumber(target, 0)}</span> {unit}
+      </div>
+      <div className="mt-1 text-xs text-muted">المتبقي {formatNumber(remaining(consumed, target), 1)} {unit}</div>
+      <div className="mt-3 h-2 overflow-hidden rounded-full bg-line">
+        <div className="h-full rounded-full bg-lime-deep" style={{ width: `${adherencePercent(consumed, target)}%` }} />
+      </div>
+    </div>
+  );
+}
+
+function InfoCard({ title, value, hint }: { title: string; value: string; hint: string }) {
+  return (
+    <div className="card p-4">
+      <div className="text-sm text-muted">{title}</div>
+      <div className="mt-1 text-lg font-bold">{value}</div>
+      <div className="mt-1 text-xs text-muted">{hint}</div>
+    </div>
+  );
+}
+
+function ChartCard({ title, href, children }: { title: string; href: string; children: React.ReactNode }) {
+  return (
+    <div className="card p-4">
+      <div className="mb-2 flex items-center justify-between">
+        <h2 className="font-bold">{title}</h2>
+        <Link href={href} className="text-sm font-semibold text-teal">
+          التفاصيل
+        </Link>
+      </div>
+      {children}
+    </div>
+  );
+}

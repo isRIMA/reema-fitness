@@ -1,0 +1,110 @@
+import { expect, test } from "@playwright/test";
+
+const email = `user${Date.now()}@example.com`;
+const password = "secret12";
+
+test("full fitness tracker flow against local supabase", async ({ page }) => {
+  await page.goto("/signup");
+  await page.getByLabel("الاسم").fill("مستخدم الاختبار");
+  await page.getByLabel("البريد الإلكتروني").fill(email);
+  await page.getByLabel("كلمة المرور").fill(password);
+  await page.getByRole("button", { name: "إنشاء الحساب" }).click();
+  await page.waitForURL(/settings|dashboard/, { timeout: 30000 });
+
+  await page.goto("/settings");
+  await page.getByLabel("العمر").fill("30");
+  await page.getByLabel("الطول (سم)").fill("180");
+  await page.getByLabel("الوزن الحالي (كغ)").fill("80");
+  await page.getByLabel("الجنس").selectOption("male");
+  await page.getByLabel("مستوى النشاط").selectOption("moderate");
+  await page.getByRole("button", { name: "حفظ الإعدادات" }).click();
+  await expect(page.getByText("حُفظت الإعدادات")).toBeVisible();
+
+  await page.goto("/nutrition");
+  await page.getByRole("button", { name: "إضافة طعام" }).click();
+  await page.getByRole("button", { name: "إدخال يدوي" }).click();
+  await page.getByLabel("اسم الطعام").fill("صدر دجاج");
+  await page.getByLabel("الكمية").fill("150");
+  await page.getByLabel("أساس القيم").selectOption("per_100g");
+  await page.getByLabel("السعرات").fill("165");
+  await page.getByLabel("البروتين").fill("31");
+  await page.getByLabel("الكربوهيدرات").fill("0");
+  await page.getByLabel("الدهون").fill("3.6");
+  await expect(page.getByText("247.5 سعرة")).toBeVisible();
+  await page.getByRole("button", { name: "حفظ", exact: true }).click();
+  await expect(page.getByText("صدر دجاج")).toBeVisible();
+  await expect(page.getByRole("cell", { name: "247.5" })).toBeVisible();
+
+  await page.goto("/body");
+  await page.getByRole("button", { name: "تسجيل قياس" }).click();
+  await page.getByLabel("الوزن (كغ)").fill("80.4");
+  await page.getByLabel("الخصر (سم)").fill("84");
+  await page.getByRole("button", { name: "حفظ", exact: true }).click();
+  await expect(page.getByText("80.4")).toBeVisible();
+
+  await page.goto("/inbody");
+  await page.getByRole("button", { name: "إضافة تقرير" }).click();
+  await page.getByLabel("الوزن كغ").fill("80.4");
+  await page.getByLabel("الكتلة العضلية الهيكلية كغ").fill("35.2");
+  await page.getByLabel("كتلة الدهون كغ").fill("14.1");
+  await page.getByLabel("نسبة الدهون %").fill("17.5");
+  await page.getByRole("button", { name: "حفظ بعد المراجعة" }).click();
+  await expect(page.getByText("عضل 35.2")).toBeVisible();
+
+  await page.goto("/workouts/exercises");
+  await page.getByPlaceholder("اسم التمرين").fill("ضغط صدر");
+  await page.getByPlaceholder("العضلة المستهدفة").fill("صدر");
+  await page.getByRole("button", { name: "إضافة", exact: true }).click();
+  await expect(page.getByText("ضغط صدر")).toBeVisible();
+
+  await page.goto("/workouts/plans");
+  await page.getByPlaceholder("اسم الخطة").fill("خطة اختبار");
+  await page.getByRole("button", { name: "خطة جديدة" }).click();
+  await expect(page.getByText("خطة اختبار")).toBeVisible();
+  const dayCard = page.locator(".card").filter({ hasText: "حصة 1" });
+  await dayCard.getByPlaceholder("أقل تكرار").fill("8");
+  await dayCard.getByPlaceholder("أعلى تكرار").fill("12");
+  await dayCard.getByRole("button", { name: "إضافة للترتيب" }).click();
+  await expect(dayCard.getByText("ضغط صدر · 3×8-12")).toBeVisible();
+
+  await page.goto("/workouts");
+  await page.getByRole("link", { name: /حصة 1/ }).click();
+  await page.waitForURL(/workouts\/day\//, { timeout: 30000 });
+  await expect(page.getByRole("button", { name: "ابدئي تمرين اليوم" })).toBeVisible({ timeout: 15000 });
+  await page.getByRole("button", { name: "ابدئي تمرين اليوم" }).click();
+  await page.waitForURL(/workouts\/session\//, { timeout: 30000 });
+  await page.getByPlaceholder("كجم").first().fill("40");
+  await page.getByPlaceholder("كجم").first().blur();
+  await page.getByPlaceholder("تكرار").first().fill("10");
+  await page.getByPlaceholder("تكرار").first().blur();
+  await page.getByRole("button", { name: "تعليم كمكتملة" }).first().click();
+  await page.getByRole("button", { name: "حفظ الجلسة" }).click();
+  await page.waitForURL(/workouts\/history/);
+  await expect(page.getByRole("heading", { name: "سجل التمارين" })).toBeVisible();
+  await expect(page.getByText("خطة اختبار")).toBeVisible();
+
+  await page.goto("/dashboard");
+  await expect(page.getByText("واصل التقدم")).toBeVisible();
+  await expect(page.getByText("247.5").first()).toBeVisible();
+  await expect(page.getByText("80.4").first()).toBeVisible();
+
+  await page.goto("/calendar");
+  await expect(page.getByRole("heading")).toBeVisible();
+
+  await page.goto("/workouts");
+  await page.getByRole("button", { name: "إضافة خطة ريما: علوي/سفلي" }).click();
+  await expect(page.getByRole("link", { name: /علوي 1/ })).toBeVisible({ timeout: 20000 });
+  await expect(page.getByRole("link", { name: /علوي 2/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /سفلي 1/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /سفلي 2/ })).toBeVisible();
+  await page.getByRole("link", { name: /علوي 1/ }).click();
+  await page.waitForURL(/workouts\/day\//, { timeout: 30000 });
+  await expect(page.getByText("ضغط صدر مائل بالدمبل")).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole("button", { name: "ابدئي تمرين اليوم" })).toBeVisible();
+
+  await page.goto("/analytics");
+  await expect(page.getByText("التحليلات")).toBeVisible();
+
+  await page.goto("/data");
+  await expect(page.getByText("البيانات والنسخ الاحتياطي")).toBeVisible();
+});
