@@ -9,6 +9,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { ProgressRing } from "@/components/ui/ProgressRing";
 import { DateStrip } from "@/components/ui/DateStrip";
 import { PillTabs } from "@/components/ui/PillTabs";
+import { BookOpen, ChefHat, Copy, Plus } from "lucide-react";
 import { currentUserId, n } from "@/lib/db";
 import { errorMessage } from "@/lib/errors";
 import { mealEntrySchema } from "@/lib/validations";
@@ -199,18 +200,12 @@ function NutritionInner() {
   return (
     <div className="space-y-4">
       <DateStrip value={date} onChange={setDate} title="التغذية والسعرات" />
-      <p className="text-center text-sm text-muted">{formatArabicDate(date)}</p>
-      <div className="flex flex-wrap justify-center gap-2">
-        <button className="btn btn-ghost" onClick={() => setDate(addDaysISO(date, -1))}>اليوم السابق</button>
-        <input className="field w-auto" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-        <button className="btn btn-ghost" onClick={() => setDate(addDaysISO(date, 1))}>اليوم التالي</button>
-      </div>
 
-      <div className="flex flex-wrap gap-2">
-        <button className="btn btn-primary" onClick={() => setAddOpen(true)}>إضافة طعام</button>
-        <button className="btn btn-ghost" onClick={() => setCopyOpen(true)}>نسخ من يوم سابق</button>
-        <button className="btn btn-ghost" onClick={() => setLibraryOpen(true)}>مكتبة الأطعمة</button>
-        <button className="btn btn-ghost" onClick={() => setRecipeOpen(true)}>الوصفات</button>
+      <div className="grid grid-cols-4 gap-2">
+        <IconAction label="إضافة طعام" tone="teal" onClick={() => setAddOpen(true)}><Plus size={22} /></IconAction>
+        <IconAction label="نسخ من يوم سابق" tone="lime" onClick={() => setCopyOpen(true)}><Copy size={22} /></IconAction>
+        <IconAction label="مكتبة الأطعمة" tone="amber" onClick={() => setLibraryOpen(true)}><BookOpen size={22} /></IconAction>
+        <IconAction label="الوصفات" tone="teal" onClick={() => setRecipeOpen(true)}><ChefHat size={22} /></IconAction>
       </div>
       <PillTabs
         value={range}
@@ -355,6 +350,26 @@ function asNutrients(item: { calories: number; protein_g: number; carbs_g: numbe
 
 function unitLabel(unit: QuantityUnit) {
   return unit === "g" ? "غ" : unit === "ml" ? "مل" : "حصة";
+}
+
+function IconAction({
+  label,
+  tone,
+  onClick,
+  children,
+}: {
+  label: string;
+  tone: "teal" | "lime" | "amber";
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  const circle = tone === "lime" ? "bg-lime text-[#1e2a32]" : tone === "amber" ? "bg-amber text-white" : "bg-teal text-white";
+  return (
+    <button type="button" className="flex flex-col items-center gap-1" onClick={onClick} aria-label={label}>
+      <span className={`flex h-14 w-14 items-center justify-center rounded-full ${circle}`}>{children}</span>
+      <span className="text-[11px] font-bold text-muted">{label}</span>
+    </button>
+  );
 }
 
 function SummaryRow({ label, consumed, target }: { label: string; consumed: number; target: number }) {
@@ -895,7 +910,7 @@ function CopyModal({ open, date, onClose, onCopied }: { open: boolean; date: str
 
   return (
     <Modal open={open} title="نسخ وجبة من يوم سابق" onClose={onClose}>
-      <label className="text-sm">التاريخ المصدر<input className="field mt-1" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+      <DateStrip value={from} onChange={setFrom} title="اليوم المصدر" />
       <label className="mt-3 block text-sm">الوجبة
         <select className="field mt-1" value={meal} onChange={(e) => setMeal(e.target.value as MealType | "all")}>
           <option value="all">كل وجبات اليوم</option>

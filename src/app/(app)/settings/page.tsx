@@ -110,7 +110,7 @@ function SettingsForm({ profile }: { profile: Profile }) {
   const lengthUnit = (form.length_unit ?? "cm") as LengthUnit;
 
   return (
-    <form onSubmit={save} className="space-y-4">
+    <form onSubmit={save} className="space-y-4 pb-8">
       <h1 className="text-center text-lg font-extrabold">الإعدادات والأهداف</h1>
       <section className="card grid gap-3 p-4 sm:grid-cols-2">
         <label className="text-sm">الاسم<input className="field mt-1" value={form.display_name ?? ""} onChange={(e) => set("display_name", e.target.value)} /></label>

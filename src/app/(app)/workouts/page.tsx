@@ -8,7 +8,7 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { DateStrip } from "@/components/ui/DateStrip";
 import { currentUserId } from "@/lib/db";
 import { errorMessage } from "@/lib/errors";
-import { formatArabicDate, todayISO } from "@/lib/format";
+import { todayISO } from "@/lib/format";
 import { applyReemaPlan, REEMA_PLAN_NAME } from "@/lib/reema-plan";
 import type { WorkoutPlan, WorkoutPlanDay, WorkoutPlanExercise, WorkoutSession } from "@/lib/types";
 
@@ -82,7 +82,6 @@ export default function WorkoutsPage() {
   return (
     <div className="space-y-4">
       <DateStrip value={selectedDate} onChange={setSelectedDate} title="تمرين اليوم" />
-      <p className="text-center text-sm text-muted">{formatArabicDate(selectedDate)}</p>
       <div className="flex flex-wrap justify-center gap-2">
         <Link className="btn btn-ghost" href="/workouts/plans">الخطط</Link>
         <Link className="btn btn-ghost" href="/workouts/exercises">مكتبة التمارين</Link>

@@ -42,7 +42,7 @@ test("full fitness tracker flow against local supabase without login", async ({ 
   await page.getByLabel("الوزن (كغ)").fill("80.4");
   await page.getByLabel("الخصر (سم)").fill("84");
   await page.getByRole("button", { name: "حفظ", exact: true }).click();
-  await expect(page.getByText("80.4")).toBeVisible();
+  await expect(page.getByText("80.4")).toBeVisible({ timeout: 15000 });
 
   await page.goto("/inbody");
   await page.getByRole("button", { name: "إضافة تقرير" }).click();

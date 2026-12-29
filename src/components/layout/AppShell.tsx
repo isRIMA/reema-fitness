@@ -15,6 +15,9 @@ import {
   ChartNoAxesCombined,
   Database,
   LayoutGrid,
+  Flame,
+  Scale,
+  Utensils,
 } from "lucide-react";
 import { useState } from "react";
 import { useApp } from "@/components/providers/AppProviders";
@@ -39,7 +42,6 @@ const MOBILE = [
 ];
 
 const MORE = [
-  { href: "/nutrition", label: "التغذية", icon: Salad },
   { href: "/body", label: "القياسات", icon: Ruler },
   { href: "/inbody", label: "InBody", icon: ScanLine },
   { href: "/calendar", label: "التقويم", icon: CalendarDays },
@@ -81,7 +83,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </nav>
       </aside>
 
-      <div className="flex min-h-screen flex-col pb-[calc(7.5rem+env(safe-area-inset-bottom))] lg:pb-0">
+      <div className="flex min-h-screen flex-col pb-[calc(9.5rem+env(safe-area-inset-bottom))] lg:pb-0">
         <header className="sticky top-0 z-20 flex items-center justify-between bg-bg/95 px-4 py-3 backdrop-blur lg:hidden">
           <div>
             <div className="text-xs text-muted">متتبع اللياقة</div>
@@ -114,19 +116,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </button>
           </div>
           <MobileLink href="/workouts" label="التمارين" icon={Dumbbell} active={pathname.startsWith("/workouts")} />
-          <MobileLink href="/settings" label="الإعدادات" icon={Settings} active={pathname.startsWith("/settings")} />
+          <MobileLink href="/nutrition" label="السعرات" icon={Flame} active={pathname.startsWith("/nutrition")} />
         </div>
       </nav>
 
       {quickOpen ? (
         <div className="fixed inset-0 z-40 bg-black/40 lg:hidden" onClick={() => setQuickOpen(false)}>
           <div className="absolute inset-x-0 bottom-0 rounded-t-[32px] bg-elev p-4" onClick={(event) => event.stopPropagation()}>
-            <div className="mb-3 text-center font-extrabold">إضافة سريعة</div>
-            <div className="grid grid-cols-2 gap-2">
-              <Quick href="/nutrition?add=1" label="أكل" onClick={() => setQuickOpen(false)} />
-              <Quick href="/workouts" label="تمرين" onClick={() => setQuickOpen(false)} />
-              <Quick href="/body?add=1" label="وزن/قياس" onClick={() => setQuickOpen(false)} />
-              <Quick href="/inbody?add=1" label="InBody" onClick={() => setQuickOpen(false)} />
+            <div className="mb-4 text-center font-extrabold">إضافة سريعة</div>
+            <div className="grid grid-cols-4 gap-2 pb-2">
+              <QuickIcon href="/nutrition?add=1" label="أكل" tone="teal" onClick={() => setQuickOpen(false)}><Utensils size={26} /></QuickIcon>
+              <QuickIcon href="/workouts" label="تمرين" tone="lime" onClick={() => setQuickOpen(false)}><Dumbbell size={26} /></QuickIcon>
+              <QuickIcon href="/body?add=1" label="وزن/قياس" tone="amber" onClick={() => setQuickOpen(false)}><Scale size={26} /></QuickIcon>
+              <QuickIcon href="/inbody?add=1" label="InBody" tone="teal" onClick={() => setQuickOpen(false)}><ScanLine size={26} /></QuickIcon>
             </div>
           </div>
         </div>
@@ -173,6 +175,28 @@ function Quick({ href, label, onClick }: { href: string; label: string; onClick:
   return (
     <Link href={href} onClick={onClick} className="rounded-[22px] bg-card px-3 py-4 text-center text-sm font-bold text-ink">
       {label}
+    </Link>
+  );
+}
+
+function QuickIcon({
+  href,
+  label,
+  tone,
+  onClick,
+  children,
+}: {
+  href: string;
+  label: string;
+  tone: "teal" | "lime" | "amber";
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  const circle = tone === "lime" ? "bg-lime text-[#1e2a32]" : tone === "amber" ? "bg-amber text-white" : "bg-teal text-white";
+  return (
+    <Link href={href} onClick={onClick} aria-label={label} className="flex flex-col items-center gap-1">
+      <span className={`flex h-16 w-16 items-center justify-center rounded-full ${circle}`}>{children}</span>
+      <span className="text-[11px] font-bold text-muted">{label}</span>
     </Link>
   );
 }

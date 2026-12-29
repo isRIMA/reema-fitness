@@ -6,6 +6,7 @@ import { useParams, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useApp } from "@/components/providers/AppProviders";
 import { ExerciseThumb } from "@/components/workouts/ExerciseThumb";
+import { DateStrip } from "@/components/ui/DateStrip";
 import { n } from "@/lib/db";
 import { formatArabicDate } from "@/lib/format";
 import { formatLastTime, targetLabel } from "@/lib/exercise-media";
@@ -174,14 +175,7 @@ export default function SessionPage() {
   return (
     <div className="space-y-4 pb-28">
       <Link href="/workouts" className="text-sm font-semibold text-teal">العودة</Link>
-      <div className="rounded-[28px] bg-elev px-2 pt-2">
-        <div className="flex items-center gap-3 px-2">
-          <h1 className="flex-1 text-center text-lg font-extrabold">جلسة التمرين</h1>
-        </div>
-        <div className="date-strip justify-center">
-          <span className="date-pill">{formatArabicDate(session.session_date).replace(/ \d{4}$/, "")}</span>
-        </div>
-      </div>
+      <DateStrip value={session.session_date} onChange={() => undefined} title="جلسة التمرين" />
       <div className="sticky top-2 z-10 hero-teal">
         <div className="relative z-10 text-sm text-white/80">{formatArabicDate(session.session_date)}</div>
         <h2 className="relative z-10 text-2xl font-extrabold">{session.day_name}</h2>
