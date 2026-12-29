@@ -39,8 +39,6 @@ const NAV = [
 
 const MORE = [
   { href: "/analytics", label: "النشاط", icon: ChartNoAxesCombined },
-  { href: "/body", label: "القياسات", icon: Ruler },
-  { href: "/inbody", label: "InBody", icon: ScanLine },
   { href: "/calendar", label: "التقويم", icon: CalendarDays },
   { href: "/settings", label: "الإعدادات", icon: Settings },
   { href: "/workouts/plans", label: "الخطط", icon: ClipboardList },
