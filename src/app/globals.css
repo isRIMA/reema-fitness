@@ -16,6 +16,7 @@
   --coral: #e07a5f;
   --shadow: 0 12px 30px rgba(30, 42, 50, 0.06);
   --nav: #ffffff;
+  --figure: #8eafb6;
 }
 
 .dark {
@@ -34,6 +35,7 @@
   --coral: #f0a08c;
   --shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
   --nav: #172228;
+  --figure: #6d7c88;
 }
 
 @theme inline {

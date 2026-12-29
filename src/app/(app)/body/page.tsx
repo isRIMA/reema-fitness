@@ -170,15 +170,6 @@ function BodyInner() {
           </button>
           <div className="text-center">
             <div className="text-xs text-muted">{entry ? formatArabicDate(entry.logged_on) : "لا يوجد قياس بعد"}</div>
-            <div className="text-sm font-bold">
-              الوزن {weightShown == null ? "—" : `${formatNumber(weightShown, 1)} ${wUnit}`}
-              {weightChange ? (
-                <span className="mt-0.5 block text-xs font-semibold text-muted">
-                  <span dir="ltr">{weightChange.absolute > 0 ? "+" : ""}{weightChange.absolute} {wUnit}</span>
-                  {" "}عن القياس السابق
-                </span>
-              ) : null}
-            </div>
           </div>
           <button
             type="button"
@@ -196,8 +187,15 @@ function BodyInner() {
             values={figureValues}
             deltas={figureDeltas}
             unit={lUnit}
+            weight={weightShown == null ? "—" : formatNumber(weightShown, 1)}
+            weightUnit={wUnit}
+            weightDelta={weightChange ? `${weightChange.absolute > 0 ? "+" : ""}${weightChange.absolute}` : undefined}
             onSelect={(id) => {
               setSpot(id);
+              if (id === "weight") {
+                setMetric("weight_kg");
+                return;
+              }
               const field = BODY_FIELDS.find((item) => item.key.includes(id) || (id === "chest" && item.key === "chest_cm"));
               if (field) setMetric(field.key);
             }}
