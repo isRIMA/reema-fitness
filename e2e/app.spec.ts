@@ -25,12 +25,13 @@ test("full fitness tracker flow against local supabase without login", async ({ 
   await page.getByRole("button", { name: "إضافة طعام" }).click();
   await page.getByRole("button", { name: "إدخال يدوي" }).click();
   await page.getByLabel("اسم الطعام").fill("صدر دجاج");
-  await page.getByLabel("الكمية").fill("150");
-  await page.getByLabel("أساس القيم").selectOption("per_100g");
-  await page.getByLabel("السعرات").fill("165");
-  await page.getByLabel("البروتين").fill("31");
+  await expect(page.getByLabel("الكمية")).toHaveCount(0);
+  await expect(page.getByLabel("الوحدة")).toHaveCount(0);
+  await expect(page.getByLabel("أساس القيم")).toHaveCount(0);
+  await page.getByLabel("السعرات").fill("247.5");
+  await page.getByLabel("البروتين").fill("46.5");
   await page.getByLabel("الكربوهيدرات").fill("0");
-  await page.getByLabel("الدهون").fill("3.6");
+  await page.getByLabel("الدهون").fill("5.4");
   await expect(page.getByText("247.5 سعرة")).toBeVisible();
   await page.getByRole("button", { name: "حفظ", exact: true }).click();
   await expect(page.getByText("صدر دجاج")).toBeVisible();

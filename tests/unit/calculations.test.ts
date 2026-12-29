@@ -28,6 +28,16 @@ describe("nutrition scaling", () => {
     expect(scaled.calories).toBe(420);
   });
 
+  it("treats a one-serving entry as the entered totals", () => {
+    const scaled = scaleNutrients({
+      basis: "per_serving",
+      quantity: 1,
+      unit: "serving",
+      base: { calories: 247.5, protein_g: 46.5, carbs_g: 0, fat_g: 5.4 },
+    });
+    expect(scaled).toEqual({ calories: 247.5, protein_g: 46.5, carbs_g: 0, fat_g: 5.4 });
+  });
+
   it("sums macros and remaining targets", () => {
     const total = sumNutrients([
       { calories: 300, protein_g: 15, carbs_g: 30, fat_g: 12 },

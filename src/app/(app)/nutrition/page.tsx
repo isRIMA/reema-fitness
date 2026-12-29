@@ -16,11 +16,9 @@ import { addDaysISO, endOfMonth, endOfWeek, formatArabicDate, formatNumber, star
 import { adherencePercent, recipePerServing, remaining, scaleNutrients, sumNutrients } from "@/lib/calc/nutrition";
 import {
   MEAL_LABELS,
-  type EntryBasis,
   type FavoriteMeal,
   type FavoriteMealItem,
   type Food,
-  type FoodBasis,
   type MealEntry,
   type MealType,
   type QuantityUnit,
@@ -388,55 +386,34 @@ function AddFoodModal({
   onSaved: () => void;
 }) {
   const { toast } = useApp();
-  const [mode, setMode] = useState<"search" | "manual" | "recipe">(entry ? (entry.basis === "manual" ? "manual" : "search") : "manual");
+  const [mode, setMode] = useState<"search" | "manual" | "recipe">(entry ? "manual" : "manual");
   const [query, setQuery] = useState("");
   const [meal, setMeal] = useState<MealType>(entry?.meal_type ?? "breakfast");
   const [name, setName] = useState(entry?.name ?? "");
-  const [quantity, setQuantity] = useState(entry ? String(entry.quantity) : "100");
-  const [unit, setUnit] = useState<QuantityUnit>(entry?.unit ?? "g");
-  const [basis, setBasis] = useState<EntryBasis>(entry?.basis ?? "manual");
-  const [calories, setCalories] = useState(entry ? String(entry.basis === "manual" ? entry.calories : entry.base_calories ?? entry.calories) : "");
-  const [protein, setProtein] = useState(entry ? String(entry.basis === "manual" ? entry.protein_g : entry.base_protein_g ?? entry.protein_g) : "");
-  const [carbs, setCarbs] = useState(entry ? String(entry.basis === "manual" ? entry.carbs_g : entry.base_carbs_g ?? entry.carbs_g) : "");
-  const [fat, setFat] = useState(entry ? String(entry.basis === "manual" ? entry.fat_g : entry.base_fat_g ?? entry.fat_g) : "");
+  const [calories, setCalories] = useState(entry ? String(entry.calories) : "");
+  const [protein, setProtein] = useState(entry ? String(entry.protein_g) : "");
+  const [carbs, setCarbs] = useState(entry ? String(entry.carbs_g) : "");
+  const [fat, setFat] = useState(entry ? String(entry.fat_g) : "");
   const [foodId, setFoodId] = useState<string | null>(entry?.food_id ?? null);
   const [recipeId, setRecipeId] = useState<string | null>(entry?.recipe_id ?? null);
-  const [gramsPerServing, setGramsPerServing] = useState<number | null>(entry?.grams_per_serving ?? null);
   const [saveFood, setSaveFood] = useState(false);
-  const [foodBasis, setFoodBasis] = useState<FoodBasis>("per_100g");
   const [saving, setSaving] = useState(false);
 
-  const preview = useMemo(() => {
-    try {
-      return scaleNutrients({
-        basis,
-        quantity: Number(quantity),
-        unit,
-        gramsPerServing,
-        base: {
-          calories: Number(calories || 0),
-          protein_g: Number(protein || 0),
-          carbs_g: Number(carbs || 0),
-          fat_g: Number(fat || 0),
-        },
-      });
-    } catch {
-      return null;
-    }
-  }, [basis, quantity, unit, gramsPerServing, calories, protein, carbs, fat]);
+  const preview = {
+    calories: Number(calories || 0),
+    protein_g: Number(protein || 0),
+    carbs_g: Number(carbs || 0),
+    fat_g: Number(fat || 0),
+  };
 
   function pickFood(food: Food) {
     setFoodId(food.id);
     setRecipeId(null);
     setName(food.name);
-    setBasis(food.basis);
     setCalories(String(food.calories));
     setProtein(String(food.protein_g));
     setCarbs(String(food.carbs_g));
     setFat(String(food.fat_g));
-    setGramsPerServing(food.grams_per_serving);
-    setUnit(food.basis === "per_100ml" ? "ml" : food.basis === "per_serving" ? "serving" : "g");
-    setQuantity(food.basis === "per_serving" ? "1" : "100");
     setMode("search");
   }
 
@@ -454,22 +431,17 @@ function AddFoodModal({
     setRecipeId(recipe.id);
     setFoodId(null);
     setName(recipe.name);
-    setBasis("per_serving");
-    setUnit("serving");
-    setQuantity("1");
     setCalories(String(per.calories));
     setProtein(String(per.protein_g));
     setCarbs(String(per.carbs_g));
     setFat(String(per.fat_g));
-    setGramsPerServing(null);
   }
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
-    if (!preview) {
-      toast("تحقق من الكمية والوحدة", "err");
-      return;
-    }
+    const quantity = entry ? Number(entry.quantity) : 1;
+    const unit = entry?.unit ?? "serving";
+    const basis = entry?.basis ?? "per_serving";
     const parsed = mealEntrySchema.safeParse({
       name,
       quantity,
@@ -495,12 +467,12 @@ function AddFoodModal({
           .insert({
             user_id: userId,
             name,
-            basis: foodBasis,
+            basis: "per_serving",
             calories: Number(calories || 0),
             protein_g: Number(protein || 0),
             carbs_g: Number(carbs || 0),
             fat_g: Number(fat || 0),
-            grams_per_serving: gramsPerServing,
+            grams_per_serving: null,
           })
           .select("id")
           .single();
@@ -514,14 +486,14 @@ function AddFoodModal({
         food_id: savedFoodId,
         recipe_id: recipeId,
         name,
-        quantity: Number(quantity),
+        quantity,
         unit,
-        basis: saveFood && !foodId ? foodBasis : basis,
-        base_calories: Number(calories || 0),
-        base_protein_g: Number(protein || 0),
-        base_carbs_g: Number(carbs || 0),
-        base_fat_g: Number(fat || 0),
-        grams_per_serving: gramsPerServing,
+        basis,
+        base_calories: preview.calories,
+        base_protein_g: preview.protein_g,
+        base_carbs_g: preview.carbs_g,
+        base_fat_g: preview.fat_g,
+        grams_per_serving: entry?.grams_per_serving ?? null,
         calories: preview.calories,
         protein_g: preview.protein_g,
         carbs_g: preview.carbs_g,
@@ -546,7 +518,7 @@ function AddFoodModal({
     <Modal open={open} title={entry ? "تعديل صنف" : "إضافة طعام"} onClose={onClose} wide>
       <div className="mb-3 flex flex-wrap gap-2">
         <button type="button" className={`btn ${mode === "search" ? "btn-lime" : "btn-ghost"}`} onClick={() => setMode("search")}>بحث في المحفوظ</button>
-        <button type="button" className={`btn ${mode === "manual" ? "btn-lime" : "btn-ghost"}`} onClick={() => { setMode("manual"); setBasis("manual"); }}>إدخال يدوي</button>
+        <button type="button" className={`btn ${mode === "manual" ? "btn-lime" : "btn-ghost"}`} onClick={() => setMode("manual")}>إدخال يدوي</button>
         <button type="button" className={`btn ${mode === "recipe" ? "btn-lime" : "btn-ghost"}`} onClick={() => setMode("recipe")}>وصفة</button>
       </div>
       {mode === "search" ? (
@@ -577,23 +549,6 @@ function AddFoodModal({
             {MEALS.map((item) => <option key={item} value={item}>{MEAL_LABELS[item]}</option>)}
           </select>
         </label>
-        <label className="text-sm">الكمية<input className="field mt-1" type="number" min="0.1" step="0.1" required value={quantity} onChange={(e) => setQuantity(e.target.value)} /></label>
-        <label className="text-sm">الوحدة
-          <select className="field mt-1" value={unit} onChange={(e) => setUnit(e.target.value as QuantityUnit)}>
-            <option value="g">غرام</option>
-            <option value="ml">مليلتر</option>
-            <option value="serving">حصة</option>
-          </select>
-        </label>
-        <label className="text-sm">أساس القيم
-          <select className="field mt-1" value={basis} onChange={(e) => setBasis(e.target.value as EntryBasis)}>
-            <option value="manual">القيم المدخلة للكمية الحالية</option>
-            <option value="per_100g">لكل 100 غرام</option>
-            <option value="per_100ml">لكل 100 مل</option>
-            <option value="per_serving">لكل حصة</option>
-          </select>
-        </label>
-        <label className="text-sm">وزن/حجم الحصة إن لزم<input className="field mt-1" type="number" value={gramsPerServing ?? ""} onChange={(e) => setGramsPerServing(e.target.value ? Number(e.target.value) : null)} /></label>
         <label className="text-sm">السعرات<input className="field mt-1" type="number" step="0.1" required value={calories} onChange={(e) => setCalories(e.target.value)} /></label>
         <label className="text-sm">البروتين<input className="field mt-1" type="number" step="0.1" required value={protein} onChange={(e) => setProtein(e.target.value)} /></label>
         <label className="text-sm">الكربوهيدرات<input className="field mt-1" type="number" step="0.1" required value={carbs} onChange={(e) => setCarbs(e.target.value)} /></label>
@@ -602,19 +557,10 @@ function AddFoodModal({
           <label className="flex items-center gap-2 text-sm sm:col-span-2">
             <input type="checkbox" checked={saveFood} onChange={(e) => setSaveFood(e.target.checked)} />
             حفظ في مكتبة الأطعمة
-            {saveFood ? (
-              <select className="field w-auto" value={foodBasis} onChange={(e) => { setFoodBasis(e.target.value as FoodBasis); setBasis(e.target.value as FoodBasis); }}>
-                <option value="per_100g">لكل 100 غ</option>
-                <option value="per_100ml">لكل 100 مل</option>
-                <option value="per_serving">لكل حصة</option>
-              </select>
-            ) : null}
           </label>
         ) : null}
         <div className="rounded-2xl bg-teal-soft p-3 text-sm sm:col-span-2">
-          {preview
-            ? `القيم المحسوبة: ${formatNumber(preview.calories, 1)} سعرة · بروتين ${formatNumber(preview.protein_g, 1)} · كارب ${formatNumber(preview.carbs_g, 1)} · دهون ${formatNumber(preview.fat_g, 1)}`
-            : "أدخل كمية ووحدة متوافقة مع أساس القيم."}
+          {`قيم هذا الصنف: ${formatNumber(preview.calories, 1)} سعرة · بروتين ${formatNumber(preview.protein_g, 1)} · كارب ${formatNumber(preview.carbs_g, 1)} · دهون ${formatNumber(preview.fat_g, 1)}`}
         </div>
         <button className="btn btn-primary sm:col-span-2" disabled={saving}>{saving ? "جارٍ الحفظ..." : "حفظ"}</button>
       </form>
