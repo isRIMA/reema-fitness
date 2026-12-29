@@ -7,7 +7,7 @@ import { analyzeBodyComposition, delta } from "../../src/lib/calc/compare";
 import { parseInbodyText } from "../../src/lib/ocr";
 import { displayToKg, kgToDisplay } from "../../src/lib/units";
 import { cardioTitle, stepsGoal, stepsPercent } from "../../src/lib/cardio";
-import { generateIntervalRounds, parseDurationMinutes, roundsSummary, roundsTotals } from "../../src/lib/cardio-rounds";
+import { generateIntervalRounds, parseDurationMinutes, roundsDuration, roundsSummary } from "../../src/lib/cardio-rounds";
 import { cardioLogSchema, dailyStepsSchema } from "../../src/lib/validations";
 
 describe("nutrition scaling", () => {
@@ -193,23 +193,20 @@ describe("cardio and steps", () => {
     expect(parseDurationMinutes("1:30")).toBe(1.5);
     expect(parseDurationMinutes("1.5")).toBe(1.5);
     const rounds = generateIntervalRounds({
-      fastMinutes: 1,
-      fastSpeed: 6.5,
-      slowMinutes: 2,
-      slowSpeed: 4.5,
-      count: 4,
+      levelA: 8,
+      minutesA: 1,
+      levelB: 3,
+      minutesB: 2,
+      count: 3,
     });
-    expect(rounds).toHaveLength(8);
-    const totals = roundsTotals(rounds.map((round) => ({
-      duration_minutes: Number(round.duration_minutes),
-      speed_kmh: Number(round.speed_kmh),
-    })));
-    expect(totals.duration_minutes).toBe(12);
-    expect(totals.distance_km).toBe(1.03);
-    expect(roundsSummary(rounds.map((round) => ({
-      kind: round.kind,
-      duration_minutes: Number(round.duration_minutes),
-      speed_kmh: Number(round.speed_kmh),
-    })))).toBe("8 جولات: سريع 1د @6.5 / بطيء 2د @4.5");
+    expect(rounds).toHaveLength(6);
+    expect(roundsDuration(rounds.map((round) => ({ duration_minutes: Number(round.duration_minutes) })))).toBe(9);
+    expect(roundsSummary(
+      rounds.map((round) => ({
+        duration_minutes: Number(round.duration_minutes),
+        difficulty_level: Number(round.difficulty_level),
+      })),
+      { duration_minutes: 30, distance_km: 2.4, calories_burned: 210 },
+    )).toBe("6 جولات · 30 د · لفل 3–8 · 2.4 كم · 210 سعرة");
   });
 });

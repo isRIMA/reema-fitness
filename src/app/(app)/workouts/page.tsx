@@ -85,7 +85,6 @@ function WorkoutsInner() {
       const { data: lastRounds } = await supabase.from("cardio_rounds").select("*").eq("cardio_log_id", last.id).order("sort_order");
       setDraft({
         ...draftFromLog(last as CardioLog, draftsFromRounds((lastRounds ?? []) as CardioRound[])),
-        calories_burned: "",
         notes: "",
       });
     } else {
@@ -292,8 +291,8 @@ function WorkoutsInner() {
                   {item.calories_burned != null ? ` · ${formatNumber(n(item.calories_burned))} سعرة` : ""}
                   {item.incline_or_speed ? ` · ${item.incline_or_speed}` : ""}
                 </div>
-                {roundsSummary(rounds.filter((round) => round.cardio_log_id === item.id)) ? (
-                  <div className="mt-1 text-sm">{roundsSummary(rounds.filter((round) => round.cardio_log_id === item.id))}</div>
+                {roundsSummary(rounds.filter((round) => round.cardio_log_id === item.id), item) ? (
+                  <div className="mt-1 text-sm">{roundsSummary(rounds.filter((round) => round.cardio_log_id === item.id), item)}</div>
                 ) : null}
                 {item.notes ? <div className="mt-1 text-sm">{item.notes}</div> : null}
                 <div className="mt-2 flex gap-2">

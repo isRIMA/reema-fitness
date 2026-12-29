@@ -167,10 +167,10 @@ export default function CalendarPage() {
             <ul className="space-y-1 text-sm">
               {cardio.filter((item) => item.logged_on === selected).map((item) => (
                 <li key={item.id}>
-                  {cardioTitle(item)} · {formatNumber(n(item.duration_minutes), 1)} دقيقة
-                  {roundsSummary(rounds.filter((round) => round.cardio_log_id === item.id))
-                    ? ` · ${roundsSummary(rounds.filter((round) => round.cardio_log_id === item.id))}`
-                    : ""}
+                  {cardioTitle(item)}
+                  {roundsSummary(rounds.filter((round) => round.cardio_log_id === item.id), item)
+                    ? ` · ${roundsSummary(rounds.filter((round) => round.cardio_log_id === item.id), item)}`
+                    : ` · ${formatNumber(n(item.duration_minutes), 1)} دقيقة`}
                 </li>
               ))}
             </ul>

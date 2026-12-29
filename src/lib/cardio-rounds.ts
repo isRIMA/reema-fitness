@@ -1,16 +1,14 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { CardioRound, CardioRoundKind } from "@/lib/types";
+import type { CardioLog, CardioRound } from "@/lib/types";
 import { n } from "@/lib/db";
 
 export type RoundDraft = {
-  kind: CardioRoundKind;
+  difficulty_level: string;
   duration_minutes: string;
-  speed_kmh: string;
-  incline: string;
 };
 
-export function emptyRound(kind: CardioRoundKind = "fast"): RoundDraft {
-  return { kind, duration_minutes: kind === "fast" ? "1" : "2", speed_kmh: kind === "fast" ? "6.5" : "4.5", incline: "" };
+export function emptyRound(): RoundDraft {
+  return { difficulty_level: "", duration_minutes: "" };
 }
 
 export function parseDurationMinutes(value: string): number | null {
@@ -28,62 +26,52 @@ export function parseDurationMinutes(value: string): number | null {
   return Number.isFinite(parsed) && parsed > 0 ? Math.round(parsed * 100) / 100 : null;
 }
 
-export function roundDistanceKm(durationMinutes: number, speedKmh: number): number {
-  return Math.round(speedKmh * (durationMinutes / 60) * 1000) / 1000;
+export function parseLevel(value: string): number | null {
+  const parsed = Number(value.trim().replace(",", "."));
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 }
 
-export function roundsTotals(rounds: { duration_minutes: number; speed_kmh: number }[]) {
+export function roundsDuration(rounds: { duration_minutes: number }[]): number {
   const duration = rounds.reduce((sum, round) => sum + round.duration_minutes, 0);
-  const distance = rounds.reduce((sum, round) => sum + roundDistanceKm(round.duration_minutes, round.speed_kmh), 0);
-  return {
-    duration_minutes: Math.round(duration * 100) / 100,
-    distance_km: Math.round(distance * 100) / 100,
-  };
+  return Math.round(duration * 100) / 100;
 }
 
 export function generateIntervalRounds(input: {
-  fastMinutes: number;
-  fastSpeed: number;
-  slowMinutes: number;
-  slowSpeed: number;
+  levelA: number;
+  minutesA: number;
+  levelB: number;
+  minutesB: number;
   count: number;
-  fastIncline?: string;
-  slowIncline?: string;
 }): RoundDraft[] {
   const rounds: RoundDraft[] = [];
   for (let index = 0; index < input.count; index += 1) {
-    rounds.push({
-      kind: "fast",
-      duration_minutes: String(input.fastMinutes),
-      speed_kmh: String(input.fastSpeed),
-      incline: input.fastIncline?.trim() ?? "",
-    });
-    rounds.push({
-      kind: "slow",
-      duration_minutes: String(input.slowMinutes),
-      speed_kmh: String(input.slowSpeed),
-      incline: input.slowIncline?.trim() ?? "",
-    });
+    rounds.push({ difficulty_level: String(input.levelA), duration_minutes: String(input.minutesA) });
+    rounds.push({ difficulty_level: String(input.levelB), duration_minutes: String(input.minutesB) });
   }
   return rounds;
 }
 
-function formatRoundMinutes(value: number): string {
+function formatAmount(value: number): string {
   const rounded = Math.round(value * 100) / 100;
   return Number.isInteger(rounded) ? String(rounded) : String(rounded);
 }
 
-export function roundsSummary(rounds: Pick<CardioRound, "kind" | "duration_minutes" | "speed_kmh">[]): string {
+export function roundsSummary(
+  rounds: Pick<CardioRound, "duration_minutes" | "difficulty_level">[],
+  log?: Pick<CardioLog, "duration_minutes" | "distance_km" | "calories_burned">,
+): string {
   if (!rounds.length) return "";
-  const fast = rounds.filter((round) => round.kind === "fast");
-  const slow = rounds.filter((round) => round.kind === "slow");
-  const same = (items: typeof rounds) =>
-    items.length > 0 &&
-    items.every((item) => n(item.duration_minutes) === n(items[0].duration_minutes) && n(item.speed_kmh) === n(items[0].speed_kmh));
-  if (same(fast) && same(slow)) {
-    return `${rounds.length} جولات: سريع ${formatRoundMinutes(n(fast[0].duration_minutes))}د @${formatRoundMinutes(n(fast[0].speed_kmh))} / بطيء ${formatRoundMinutes(n(slow[0].duration_minutes))}د @${formatRoundMinutes(n(slow[0].speed_kmh))}`;
+  const minutes = log ? n(log.duration_minutes) : roundsDuration(rounds.map((round) => ({ duration_minutes: n(round.duration_minutes) })));
+  const levels = rounds.map((round) => round.difficulty_level).filter((level): level is number => level != null).map((level) => n(level));
+  const parts = [`${rounds.length} جولات`, `${formatAmount(minutes)} د`];
+  if (levels.length) {
+    const min = Math.min(...levels);
+    const max = Math.max(...levels);
+    parts.push(min === max ? `لفل ${formatAmount(min)}` : `لفل ${formatAmount(min)}–${formatAmount(max)}`);
   }
-  return `${rounds.length} جولات`;
+  if (log?.distance_km != null) parts.push(`${formatAmount(n(log.distance_km))} كم`);
+  if (log?.calories_burned != null) parts.push(`${formatAmount(n(log.calories_burned))} سعرة`);
+  return parts.join(" · ");
 }
 
 export function draftsFromRounds(rounds: CardioRound[]): RoundDraft[] {
@@ -91,10 +79,8 @@ export function draftsFromRounds(rounds: CardioRound[]): RoundDraft[] {
     .slice()
     .sort((a, b) => a.sort_order - b.sort_order)
     .map((round) => ({
-      kind: round.kind,
+      difficulty_level: round.difficulty_level == null ? "" : String(round.difficulty_level),
       duration_minutes: String(round.duration_minutes),
-      speed_kmh: String(round.speed_kmh),
-      incline: round.incline ?? "",
     }));
 }
 
@@ -102,7 +88,7 @@ export async function replaceCardioRounds(
   supabase: SupabaseClient,
   userId: string,
   cardioLogId: string,
-  rounds: { kind: CardioRoundKind; duration_minutes: number; speed_kmh: number; incline: string | null }[],
+  rounds: { difficulty_level: number; duration_minutes: number }[],
 ) {
   const { error: deleteError } = await supabase.from("cardio_rounds").delete().eq("cardio_log_id", cardioLogId);
   if (deleteError) throw deleteError;
@@ -112,10 +98,11 @@ export async function replaceCardioRounds(
       user_id: userId,
       cardio_log_id: cardioLogId,
       sort_order: index,
-      kind: round.kind,
+      difficulty_level: round.difficulty_level,
       duration_minutes: round.duration_minutes,
-      speed_kmh: round.speed_kmh,
-      incline: round.incline,
+      kind: null,
+      speed_kmh: null,
+      incline: null,
     })),
   );
   if (error) throw error;

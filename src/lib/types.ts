@@ -66,10 +66,11 @@ export type CardioRound = {
   user_id: string;
   cardio_log_id: string;
   sort_order: number;
-  kind: CardioRoundKind;
+  kind: CardioRoundKind | null;
   duration_minutes: number;
-  speed_kmh: number;
+  speed_kmh: number | null;
   incline: string | null;
+  difficulty_level: number | null;
 };
 
 export type DailySteps = {

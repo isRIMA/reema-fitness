@@ -6,12 +6,13 @@ import {
   emptyRound,
   generateIntervalRounds,
   parseDurationMinutes,
-  roundsTotals,
+  parseLevel,
+  roundsDuration,
   type RoundDraft,
 } from "@/lib/cardio-rounds";
 import { nOrNull } from "@/lib/db";
 import { cardioLogSchema } from "@/lib/validations";
-import type { CardioLog, CardioRoundKind, CardioType } from "@/lib/types";
+import type { CardioLog, CardioType } from "@/lib/types";
 
 export type CardioDraft = {
   cardio_type: CardioType;
@@ -32,7 +33,7 @@ export type CardioSavePayload = {
   calories_burned: number | null;
   incline_or_speed: string | null;
   notes: string | null;
-  rounds: { kind: CardioRoundKind; duration_minutes: number; speed_kmh: number; incline: string | null }[];
+  rounds: { difficulty_level: number; duration_minutes: number }[];
 };
 
 export function emptyCardioDraft(): CardioDraft {
@@ -74,35 +75,26 @@ export function CardioForm({
 }) {
   const [draft, setDraft] = useState<CardioDraft>(initial ?? emptyCardioDraft());
   const [error, setError] = useState("");
-  const [fastMinutes, setFastMinutes] = useState("1");
-  const [fastSpeed, setFastSpeed] = useState("6.5");
-  const [slowMinutes, setSlowMinutes] = useState("2");
-  const [slowSpeed, setSlowSpeed] = useState("4.5");
-  const [repeatCount, setRepeatCount] = useState("4");
+  const [levelA, setLevelA] = useState("8");
+  const [minutesA, setMinutesA] = useState("1");
+  const [levelB, setLevelB] = useState("3");
+  const [minutesB, setMinutesB] = useState("2");
+  const [repeatCount, setRepeatCount] = useState("3");
 
   function set<K extends keyof CardioDraft>(key: K, value: CardioDraft[K]) {
     setDraft((prev) => ({ ...prev, [key]: value }));
   }
 
   const parsedRounds = useMemo(() => {
-    return draft.rounds.map((round) => {
-      const duration = parseDurationMinutes(round.duration_minutes);
-      const speed = Number(round.speed_kmh);
-      return {
-        kind: round.kind,
-        duration_minutes: duration,
-        speed_kmh: Number.isFinite(speed) && speed > 0 ? speed : null,
-        incline: round.incline.trim() || null,
-      };
-    });
+    return draft.rounds.map((round) => ({
+      difficulty_level: parseLevel(round.difficulty_level),
+      duration_minutes: parseDurationMinutes(round.duration_minutes),
+    }));
   }, [draft.rounds]);
 
-  const totals = useMemo(() => {
-    if (parsedRounds.some((round) => round.duration_minutes == null || round.speed_kmh == null)) return null;
-    return roundsTotals(parsedRounds.map((round) => ({
-      duration_minutes: round.duration_minutes ?? 0,
-      speed_kmh: round.speed_kmh ?? 0,
-    })));
+  const totalMinutes = useMemo(() => {
+    if (!parsedRounds.length || parsedRounds.some((round) => round.duration_minutes == null)) return null;
+    return roundsDuration(parsedRounds.map((round) => ({ duration_minutes: round.duration_minutes ?? 0 })));
   }, [parsedRounds]);
 
   function updateRound(index: number, patch: Partial<RoundDraft>) {
@@ -113,21 +105,21 @@ export function CardioForm({
   }
 
   function buildRounds() {
-    const fast = parseDurationMinutes(fastMinutes);
-    const slow = parseDurationMinutes(slowMinutes);
+    const firstLevel = parseLevel(levelA);
+    const secondLevel = parseLevel(levelB);
+    const firstMinutes = parseDurationMinutes(minutesA);
+    const secondMinutes = parseDurationMinutes(minutesB);
     const count = Number(repeatCount);
-    const fastPace = Number(fastSpeed);
-    const slowPace = Number(slowSpeed);
-    if (!fast || !slow || !Number.isInteger(count) || count < 1 || !(fastPace > 0) || !(slowPace > 0)) {
-      setError("أدخلي مدة وسرعة صحيحتين وعدد تكرارات لا يقل عن 1");
+    if (!firstLevel || !secondLevel || !firstMinutes || !secondMinutes || !Number.isInteger(count) || count < 1) {
+      setError("أدخلي لفل ومدة صحيحين وعدد تكرارات لا يقل عن 1");
       return;
     }
     setError("");
     set("rounds", generateIntervalRounds({
-      fastMinutes: fast,
-      fastSpeed: fastPace,
-      slowMinutes: slow,
-      slowSpeed: slowPace,
+      levelA: firstLevel,
+      minutesA: firstMinutes,
+      levelB: secondLevel,
+      minutesB: secondMinutes,
       count,
     }));
   }
@@ -140,16 +132,16 @@ export function CardioForm({
         setError("أضيفي جولة واحدة على الأقل");
         return;
       }
-      if (!totals) {
-        setError("تحققي من مدة وسرعة كل جولة");
+      if (totalMinutes == null || parsedRounds.some((round) => round.difficulty_level == null)) {
+        setError("تحققي من لفل الصعوبة ومدة كل جولة");
         return;
       }
     }
     const parsed = cardioLogSchema.safeParse({
       cardio_type: draft.cardio_type,
       custom_name: draft.custom_name,
-      duration_minutes: intervals ? totals?.duration_minutes : draft.duration_minutes,
-      distance_km: intervals ? totals?.distance_km : draft.distance_km === "" ? null : draft.distance_km,
+      duration_minutes: intervals ? totalMinutes : draft.duration_minutes,
+      distance_km: draft.distance_km === "" ? null : draft.distance_km,
       calories_burned: draft.calories_burned === "" ? null : draft.calories_burned,
       incline_or_speed: intervals ? "" : draft.incline_or_speed,
       notes: draft.notes,
@@ -169,14 +161,14 @@ export function CardioForm({
       notes: parsed.data.notes?.trim() || null,
       rounds: intervals
         ? parsedRounds.map((round) => ({
-            kind: round.kind,
+            difficulty_level: round.difficulty_level ?? 0,
             duration_minutes: round.duration_minutes ?? 0,
-            speed_kmh: round.speed_kmh ?? 0,
-            incline: round.incline,
           }))
         : [],
     });
   }
+
+  const intervals = draft.cardio_type === "treadmill_intervals";
 
   return (
     <form className="space-y-3" onSubmit={(event) => void submit(event)}>
@@ -197,22 +189,22 @@ export function CardioForm({
         </label>
       ) : null}
 
-      {draft.cardio_type === "treadmill_intervals" ? (
+      {intervals ? (
         <div className="space-y-3">
           <div className="rounded-[24px] bg-card p-3">
             <div className="text-sm font-bold">بناء سريع للجولات</div>
             <div className="mt-2 grid grid-cols-2 gap-2">
-              <label className="text-xs">سريعة · دقائق
-                <input className="field mt-1" value={fastMinutes} onChange={(e) => setFastMinutes(e.target.value)} placeholder="1 أو 1:30" />
+              <label className="text-xs">لفل أ
+                <input className="field mt-1" type="number" min="0.5" step="0.5" value={levelA} onChange={(e) => setLevelA(e.target.value)} />
               </label>
-              <label className="text-xs">سريعة · كم/س
-                <input className="field mt-1" type="number" min="0.1" step="0.1" value={fastSpeed} onChange={(e) => setFastSpeed(e.target.value)} />
+              <label className="text-xs">كم دقيقة
+                <input className="field mt-1" value={minutesA} onChange={(e) => setMinutesA(e.target.value)} placeholder="1 أو 1.5" />
               </label>
-              <label className="text-xs">بطيئة · دقائق
-                <input className="field mt-1" value={slowMinutes} onChange={(e) => setSlowMinutes(e.target.value)} placeholder="2 أو 1.5" />
+              <label className="text-xs">لفل ب
+                <input className="field mt-1" type="number" min="0.5" step="0.5" value={levelB} onChange={(e) => setLevelB(e.target.value)} />
               </label>
-              <label className="text-xs">بطيئة · كم/س
-                <input className="field mt-1" type="number" min="0.1" step="0.1" value={slowSpeed} onChange={(e) => setSlowSpeed(e.target.value)} />
+              <label className="text-xs">كم دقيقة
+                <input className="field mt-1" value={minutesB} onChange={(e) => setMinutesB(e.target.value)} placeholder="2 أو 1:30" />
               </label>
             </div>
             <label className="mt-2 block text-xs">عدد التكرارات
@@ -222,7 +214,7 @@ export function CardioForm({
           </div>
 
           {draft.rounds.map((round, index) => (
-            <div key={`${round.kind}-${index}`} className="rounded-[22px] bg-bg p-3">
+            <div key={index} className="rounded-[22px] bg-bg p-3">
               <div className="mb-2 flex items-center justify-between gap-2">
                 <div className="text-sm font-bold">جولة {index + 1}</div>
                 <button
@@ -234,30 +226,11 @@ export function CardioForm({
                 </button>
               </div>
               <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  className={`rounded-full px-3 py-2 text-sm font-bold ${round.kind === "fast" ? "bg-lime text-[#1e2a32]" : "bg-teal-soft text-teal-deep"}`}
-                  onClick={() => updateRound(index, { kind: "fast" })}
-                >
-                  سريعة
-                </button>
-                <button
-                  type="button"
-                  className={`rounded-full px-3 py-2 text-sm font-bold ${round.kind === "slow" ? "bg-teal text-white" : "bg-teal-soft text-teal-deep"}`}
-                  onClick={() => updateRound(index, { kind: "slow" })}
-                >
-                  بطيئة
-                </button>
-              </div>
-              <div className="mt-2 grid grid-cols-3 gap-2">
-                <label className="text-xs">المدة
+                <label className="text-xs">لفل الصعوبة
+                  <input className="field mt-1" type="number" min="0.5" step="0.5" value={round.difficulty_level} onChange={(e) => updateRound(index, { difficulty_level: e.target.value })} />
+                </label>
+                <label className="text-xs">كم دقيقة
                   <input className="field mt-1" value={round.duration_minutes} onChange={(e) => updateRound(index, { duration_minutes: e.target.value })} />
-                </label>
-                <label className="text-xs">كم/س
-                  <input className="field mt-1" type="number" min="0.1" step="0.1" value={round.speed_kmh} onChange={(e) => updateRound(index, { speed_kmh: e.target.value })} />
-                </label>
-                <label className="text-xs">الميل
-                  <input className="field mt-1" value={round.incline} onChange={(e) => updateRound(index, { incline: e.target.value })} placeholder="اختياري" />
                 </label>
               </div>
             </div>
@@ -266,15 +239,18 @@ export function CardioForm({
           <button
             type="button"
             className="btn btn-ghost w-full"
-            onClick={() => set("rounds", [...draft.rounds, emptyRound(draft.rounds.at(-1)?.kind === "fast" ? "slow" : "fast")])}
+            onClick={() => set("rounds", [...draft.rounds, emptyRound()])}
           >
             إضافة جولة
           </button>
 
           <div className="rounded-[22px] bg-teal-soft px-3 py-3 text-sm">
-            <div>المدة الإجمالية: {totals ? `${totals.duration_minutes} دقيقة` : "—"}</div>
-            <div>المسافة الإجمالية: {totals ? `${totals.distance_km} كم` : "—"}</div>
+            مجموع الدقائق: {totalMinutes == null ? "—" : totalMinutes}
           </div>
+
+          <label className="block text-sm">المسافة كم
+            <input className="field mt-1" type="number" min="0" step="0.01" value={draft.distance_km} onChange={(e) => set("distance_km", e.target.value)} />
+          </label>
         </div>
       ) : (
         <>
@@ -294,7 +270,7 @@ export function CardioForm({
         <input className="field mt-1" type="number" min="0" step="0.1" value={draft.calories_burned} onChange={(e) => set("calories_burned", e.target.value)} />
       </label>
       <label className="block text-sm">ملاحظة (اختياري)
-        <textarea className="field mt-1" value={draft.notes} onChange={(e) => set("notes", e.target.value)} />
+        <textarea className="field mt-1 min-h-16" value={draft.notes} onChange={(e) => set("notes", e.target.value)} />
       </label>
       {error ? <p className="text-sm text-coral">{error}</p> : null}
       <button className="btn btn-primary w-full" disabled={saving}>{saving ? "جارٍ الحفظ..." : submitLabel}</button>

@@ -133,8 +133,8 @@ export default function HistoryPage() {
             {formatArabicDate(item.logged_on)} · {formatNumber(n(item.duration_minutes), 1)} دقيقة
             {item.distance_km != null ? ` · ${formatNumber(n(item.distance_km), 2)} كم` : ""}
           </div>
-          {roundsSummary(rounds.filter((round) => round.cardio_log_id === item.id)) ? (
-            <p className="mt-1 text-sm">{roundsSummary(rounds.filter((round) => round.cardio_log_id === item.id))}</p>
+          {roundsSummary(rounds.filter((round) => round.cardio_log_id === item.id), item) ? (
+            <p className="mt-1 text-sm">{roundsSummary(rounds.filter((round) => round.cardio_log_id === item.id), item)}</p>
           ) : null}
           {item.notes ? <p className="mt-1 text-sm">{item.notes}</p> : null}
           <div className="mt-2 flex gap-2">
@@ -186,10 +186,11 @@ export default function HistoryPage() {
                     user_id: userId,
                     cardio_log_id: editing.id,
                     sort_order: index,
-                    kind: round.kind,
+                    kind: null,
                     duration_minutes: round.duration_minutes,
-                    speed_kmh: round.speed_kmh,
-                    incline: round.incline,
+                    speed_kmh: null,
+                    incline: null,
+                    difficulty_level: round.difficulty_level,
                   })),
                 ]);
                 setEditing(null);
