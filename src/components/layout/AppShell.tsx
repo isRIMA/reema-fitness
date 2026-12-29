@@ -89,7 +89,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <nav className="fixed inset-x-0 bottom-0 z-30 rounded-t-[28px] bg-white px-3 pb-[max(0.4rem,env(safe-area-inset-bottom))] pt-2 shadow-[0_-6px_16px_rgba(30,42,50,0.10)] lg:hidden" style={{ backgroundColor: "#ffffff", color: "#1e2a32" }}>
         <div className="relative mx-auto grid max-w-lg grid-cols-5 items-end">
           <MobileLink href="/dashboard" label="الرئيسية" icon={Home} active={pathname === "/dashboard" || pathname.startsWith("/dashboard/")} />
-          <div className="relative flex justify-center">
+          <div className="relative">
             {moreOpen ? (
               <div className="absolute bottom-[calc(100%+0.7rem)] z-50 flex flex-col-reverse items-center gap-2">
                 {MORE.map((item) => {
@@ -111,17 +111,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 })}
               </div>
             ) : null}
-            <button
-              type="button"
-              className="flex w-full flex-col items-center gap-1 py-1 text-[11px] font-bold"
-              style={{ color: moreActive || moreOpen ? "#9bb80f" : "#5c6b73" }}
-              aria-label="باقي الصفحات"
-              aria-expanded={moreOpen}
+            <MobileTab
+              label="الصفحات"
+              icon={LayoutGrid}
+              active={moreActive || moreOpen}
+              ariaLabel="باقي الصفحات"
+              expanded={moreOpen}
               onClick={() => setMoreOpen((open) => !open)}
-            >
-              <LayoutGrid size={20} />
-              <span className="whitespace-nowrap">الصفحات</span>
-            </button>
+            />
           </div>
           <div className="flex justify-center">
             <button
@@ -166,10 +163,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 }
 
+const MOBILE_TAB_CLASS = "flex w-full flex-col items-center gap-1 py-1 text-[11px] font-bold leading-normal";
+
 function MobileLink({
   href,
   label,
-  icon: Icon,
+  icon,
   active,
 }: {
   href: string;
@@ -177,11 +176,53 @@ function MobileLink({
   icon: typeof Home;
   active: boolean;
 }) {
-  return (
-    <Link href={href} className="flex flex-col items-center gap-1 py-1 text-[11px] font-bold" style={{ color: active ? "#9bb80f" : "#5c6b73" }}>
+  return <MobileTab href={href} label={label} icon={icon} active={active} />;
+}
+
+function MobileTab({
+  href,
+  label,
+  icon: Icon,
+  active,
+  ariaLabel,
+  expanded,
+  onClick,
+}: {
+  href?: string;
+  label: string;
+  icon: typeof Home;
+  active: boolean;
+  ariaLabel?: string;
+  expanded?: boolean;
+  onClick?: () => void;
+}) {
+  const style = { color: active ? "#9bb80f" : "#5c6b73" };
+  const content = (
+    <>
       <Icon size={20} />
       {label}
-    </Link>
+    </>
+  );
+
+  if (href) {
+    return (
+      <Link href={href} className={MOBILE_TAB_CLASS} style={style}>
+        {content}
+      </Link>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      className={MOBILE_TAB_CLASS}
+      style={style}
+      aria-label={ariaLabel}
+      aria-expanded={expanded}
+      onClick={onClick}
+    >
+      {content}
+    </button>
   );
 }
 
