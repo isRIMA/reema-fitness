@@ -274,16 +274,26 @@ function BodyInner() {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/body/scale.png" alt="" className="h-auto w-full" />
           <div
-            className="absolute flex items-center justify-center overflow-hidden rounded-[10px]"
+            className="absolute flex items-end justify-center overflow-hidden rounded-[10px] px-1 pb-[5px]"
+            dir="ltr"
             style={{ left: "32.58%", top: "11.69%", width: "34.47%", height: "13.91%", background: "#d6e7e9" }}
           >
             <span
-              className="px-1 text-center leading-none text-[#2c3438]"
+              className="leading-none text-[#2c3438]"
               dir="ltr"
-              style={{ fontFamily: '"DSEG7 Classic", sans-serif', fontSize: "clamp(11px, 4.4vw, 18px)" }}
+              style={{
+                fontFamily: '"DSEG7 Classic", sans-serif',
+                fontSize: weightShown != null && Math.abs(weightShown) >= 100 ? 15 : 22,
+                letterSpacing: "0.02em",
+              }}
             >
-              {weightShown == null ? "—" : `${formatNumber(weightShown, 1)} ${profile.weight_unit === "kg" ? "kg" : wUnit}`}
+              {weightShown == null ? "—" : formatNumber(weightShown, 1)}
             </span>
+            {weightShown == null ? null : (
+              <span className="mb-[1px] ml-[3px] text-[9px] font-semibold lowercase leading-none text-[#2c3438]" dir="ltr">
+                {profile.weight_unit === "kg" ? "kg" : wUnit}
+              </span>
+            )}
           </div>
         </div>
         <div className="mt-2 text-sm font-bold text-muted">
