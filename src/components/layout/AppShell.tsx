@@ -113,14 +113,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             ) : null}
             <button
               type="button"
-              className="flex flex-col items-center gap-1 py-1 text-[11px] font-bold"
+              className="flex w-full flex-col items-center gap-1 py-1 text-[11px] font-bold"
               style={{ color: moreActive || moreOpen ? "#9bb80f" : "#5c6b73" }}
               aria-label="باقي الصفحات"
               aria-expanded={moreOpen}
               onClick={() => setMoreOpen((open) => !open)}
             >
               <LayoutGrid size={20} />
-              باقي الصفحات
+              <span className="whitespace-nowrap">الصفحات</span>
             </button>
           </div>
           <div className="flex justify-center">

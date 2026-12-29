@@ -224,7 +224,9 @@ function WorkoutsInner() {
                   <img src={card.image} alt={card.label} className="block h-auto w-full" />
                   {card.done ? (
                     <div className="absolute inset-0 flex items-center justify-center bg-black/45">
-                      <Check size={72} strokeWidth={3} className="text-white" aria-label="مكتملة هذا الأسبوع" />
+                      <span className="flex h-28 w-28 items-center justify-center rounded-full bg-lime text-[#1e2a32] shadow-lg">
+                        <Check size={96} strokeWidth={3.5} aria-label="مكتملة هذا الأسبوع" />
+                      </span>
                     </div>
                   ) : null}
                 </>
