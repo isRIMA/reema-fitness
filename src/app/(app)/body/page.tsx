@@ -195,6 +195,7 @@ function BodyInner() {
             active={spot}
             values={figureValues}
             deltas={figureDeltas}
+            unit={lUnit}
             onSelect={(id) => {
               setSpot(id);
               const field = BODY_FIELDS.find((item) => item.key.includes(id) || (id === "chest" && item.key === "chest_cm"));
