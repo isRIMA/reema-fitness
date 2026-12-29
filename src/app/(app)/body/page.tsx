@@ -8,6 +8,7 @@ import { BodyDiagram } from "@/components/body/BodyDiagram";
 import { TrendChart } from "@/components/charts/TrendChart";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Modal } from "@/components/ui/Modal";
+import { DateStrip } from "@/components/ui/DateStrip";
 import { currentUserId, n } from "@/lib/db";
 import { addDaysISO, formatArabicDate, formatNumber, formatShortDate, todayISO } from "@/lib/format";
 import { delta, formatDelta } from "@/lib/calc/compare";
@@ -27,6 +28,9 @@ function BodyInner() {
   const [b, setB] = useState("");
   const [spot, setSpot] = useState("chest");
   const [customName, setCustomName] = useState("");
+  const [selectedDate, setSelectedDate] = useState(
+    params.get("date") && /^\d{4}-\d{2}-\d{2}$/.test(params.get("date") ?? "") ? (params.get("date") as string) : todayISO(),
+  );
 
   async function load() {
     const supabase = createClient();
@@ -113,13 +117,16 @@ function BodyInner() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold">قياسات الجسم</h1>
-          <p className="text-sm text-muted">تُحفظ القيم بالمترية وتُعرض حسب وحدتك.</p>
-        </div>
+      <DateStrip value={selectedDate} onChange={setSelectedDate} title="قياسات الجسم" />
+      <p className="text-center text-sm text-muted">تُحفظ القيم بالمترية وتُعرض حسب وحدتك.</p>
+      <div className="flex justify-center">
         <button className="btn btn-primary" onClick={() => { setEditing(null); setOpen(true); }}>تسجيل قياس</button>
       </div>
+      {logs.filter((log) => log.logged_on === selectedDate).length ? (
+        <p className="text-center text-sm text-muted">قياسات {formatArabicDate(selectedDate)} ظاهرة في السجل أدناه.</p>
+      ) : (
+        <p className="text-center text-sm text-muted">لا يوجد قياس في هذا اليوم. السجل الكامل ما زال ظاهراً.</p>
+      )}
 
       <section className="grid gap-3 lg:grid-cols-2">
         <div className="card p-4">

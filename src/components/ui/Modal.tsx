@@ -30,7 +30,7 @@ export function Modal({
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-3 sm:items-center">
       <button className="absolute inset-0 cursor-default" aria-label="إغلاق" onClick={onClose} />
       <div
-        className={`card relative z-10 max-h-[90vh] w-full overflow-y-auto p-4 sm:p-5 ${wide ? "sm:max-w-3xl" : "sm:max-w-lg"}`}
+        className={`card relative z-10 max-h-[90vh] w-full overflow-y-auto rounded-t-[32px] p-4 sm:rounded-[32px] sm:p-5 ${wide ? "sm:max-w-3xl" : "sm:max-w-lg"}`}
         role="dialog"
         aria-modal="true"
       >

@@ -84,7 +84,7 @@ export default function DataPage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold">البيانات والنسخ الاحتياطي</h1>
+      <h1 className="text-center text-lg font-extrabold">البيانات والنسخ الاحتياطي</h1>
       <p className="text-sm text-muted">كل التصدير يخص بياناتك. ملفات InBody الخاصة لا تُضمَّن داخل JSON، وتبقى في التخزين.</p>
       <button className="btn btn-primary" disabled={busy} onClick={() => void exportJson()}>تنزيل نسخة JSON كاملة</button>
       <label className="btn btn-ghost inline-flex cursor-pointer">

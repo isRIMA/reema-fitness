@@ -7,6 +7,9 @@ import { useApp } from "@/components/providers/AppProviders";
 import { ProgressRing } from "@/components/ui/ProgressRing";
 import { TrendChart } from "@/components/charts/TrendChart";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { DateStrip } from "@/components/ui/DateStrip";
+import { ArcGauge, MultiArcGauge } from "@/components/ui/ArcGauge";
+import { Bell, Flame, Footprints } from "lucide-react";
 import { adherencePercent, remaining, sumNutrients } from "@/lib/calc/nutrition";
 import { addDaysISO, endOfWeek, formatArabicDate, formatNumber, formatShortDate, startOfWeek, todayISO } from "@/lib/format";
 import { kgToDisplay, weightUnitLabel } from "@/lib/units";
@@ -25,7 +28,8 @@ export default function DashboardPage() {
   const [sessionVolume, setSessionVolume] = useState<{ date: string; volume: number }[]>([]);
   const [inbody, setInbody] = useState<InbodyReport[]>([]);
   const [loading, setLoading] = useState(true);
-  const today = todayISO();
+  const [selectedDate, setSelectedDate] = useState(todayISO());
+  const today = selectedDate;
 
   useEffect(() => {
     if (!profile) return;
@@ -129,16 +133,91 @@ export default function DashboardPage() {
   const calorieDelta = weekTotals.calories - prevTotals.calories;
   const workoutDelta = weekSessions.length - prevWeekSessions.length;
 
+  const caloriePct = adherencePercent(todayTotals.calories, profile.calorie_target);
+  const proteinPct = adherencePercent(todayTotals.protein_g, n(profile.protein_target_g));
+  const workoutPct = Math.min(100, weekSessions.length * 25);
+
   return (
     <div className="space-y-4">
-      <section className="overflow-hidden rounded-[28px] bg-teal p-5 text-white shadow">
-        <div className="text-sm text-white/80">{formatArabicDate(today)}</div>
-        <h1 className="mt-1 text-2xl font-bold">واصل التقدم</h1>
-        <p className="mt-1 text-sm text-white/85">ملخص يومك وأسبوعك من بياناتك المسجّلة فقط.</p>
-        <div className="mt-4 grid grid-cols-3 gap-2 text-center">
+      <section className="hero-teal">
+        <div className="relative z-10 flex items-start justify-between gap-3">
+          <div>
+            <div className="text-sm text-white/85">أهلاً {profile.display_name || "ريما"}</div>
+            <h1 className="mt-2 text-3xl font-extrabold">استمري بالتقدم!</h1>
+            <p className="mt-1 text-sm text-white/85">واصل التقدم · ملخص يومك من بياناتك المسجّلة فقط.</p>
+          </div>
+          <div className="relative flex h-11 w-11 items-center justify-center rounded-full bg-white/15">
+            <Bell size={18} />
+            <span className="absolute end-2 top-2 h-2 w-2 rounded-full bg-amber" />
+          </div>
+        </div>
+        <div className="relative z-10 mt-4 grid grid-cols-3 gap-2 text-center">
           <HeroStat label="المستهلك" value={formatNumber(todayTotals.calories, 1)} />
           <HeroStat label="الهدف" value={formatNumber(profile.calorie_target)} />
           <HeroStat label="المتبقي" value={formatNumber(remaining(todayTotals.calories, profile.calorie_target), 1)} />
+        </div>
+      </section>
+
+      <DateStrip value={selectedDate} onChange={setSelectedDate} title="يومك" />
+
+      <section className="card p-4">
+        <ArcGauge value={caloriePct} label={`${caloriePct}%`} sub="من هدف السعرات" />
+        <div className="mt-2 grid grid-cols-3 gap-2 text-center text-xs">
+          <MiniStat icon={<Flame size={14} className="text-amber" />} label="السعرات" value={`${formatNumber(todayTotals.calories, 1)} / ${formatNumber(profile.calorie_target)}`} />
+          <MiniStat icon={<Footprints size={14} className="text-lime-deep" />} label="البروتين" value={`${formatNumber(todayTotals.protein_g, 1)} / ${formatNumber(n(profile.protein_target_g))}`} />
+          <MiniStat icon={<Flame size={14} className="text-teal" />} label="التمارين" value={`${weekSessions.length} / ${Math.max(weekSessions.length, prevWeekSessions.length, 1)}`} />
+        </div>
+      </section>
+
+      <section className="card p-4">
+        <MultiArcGauge
+          rings={[
+            { value: caloriePct, color: "var(--teal)" },
+            { value: proteinPct, color: "var(--lime)" },
+            { value: workoutPct, color: "var(--amber)" },
+          ]}
+        />
+        <div className="mt-2 grid grid-cols-3 gap-2 text-center text-xs">
+          <MiniStat icon={<Flame size={14} className="text-teal" />} label="السعرات" value={`${formatNumber(todayTotals.calories, 0)} / ${formatNumber(profile.calorie_target)}`} />
+          <MiniStat icon={<Flame size={14} className="text-lime-deep" />} label="البروتين" value={`${formatNumber(todayTotals.protein_g, 1)} / ${formatNumber(n(profile.protein_target_g))}`} />
+          <MiniStat icon={<Footprints size={14} className="text-amber" />} label="الجلسات" value={`${weekSessions.length}`} />
+        </div>
+      </section>
+
+      <section className="flex items-center justify-between rounded-[28px] bg-teal px-4 py-3 text-white">
+        <div className="flex items-center gap-3">
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-lime text-[#1e2a32]">
+            <Footprints size={20} />
+          </div>
+          <div>
+            <div className="stat-number text-[1.6rem]">{formatNumber(todayTotals.calories, 0)}</div>
+            <div className="text-xs text-white/80">سعرة اليوم</div>
+          </div>
+        </div>
+        <ProgressRing value={caloriePct} label={`${caloriePct}%`} size={64} stroke={7} />
+      </section>
+
+      <section className="grid grid-cols-2 gap-3">
+        <div className="card-grey p-4">
+          <div className="text-sm text-muted">السعرات</div>
+          <div className="stat-number mt-2">{formatNumber(todayTotals.calories, 0)}</div>
+          <div className="mt-1 text-xs text-muted">kcal · {formatArabicDate(selectedDate, false)}</div>
+        </div>
+        <div className="card-grey p-4">
+          <div className="text-sm text-muted">الوزن</div>
+          <div className="stat-number mt-2">{lastWeight ? formatNumber(kgToDisplay(n(lastWeight.weight_kg), unit) ?? 0, 1) : "—"}</div>
+          <div className="mt-1 text-xs text-muted">{weightUnitLabel(unit)} · آخر قياس</div>
+        </div>
+      </section>
+
+      <section className="grid grid-cols-2 gap-3">
+        <div className="rounded-[24px] bg-teal p-4 text-white">
+          <div className="flex items-center gap-2 text-sm text-white/80"><Flame size={14} /> هذا الأسبوع</div>
+          <div className="stat-number mt-2">{formatNumber(weekTotals.calories, 0)}</div>
+        </div>
+        <div className="rounded-[24px] bg-lime p-4 text-[#1e2a32]">
+          <div className="flex items-center gap-2 text-sm"><Flame size={14} /> الأسبوع السابق</div>
+          <div className="stat-number mt-2">{formatNumber(prevTotals.calories, 0)}</div>
         </div>
       </section>
 
@@ -256,6 +335,15 @@ function averageProteinByWeek(meals: MealEntry[], weekStartDay: number) {
   return [...weeks.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([date, value]) => ({ date: formatShortDate(date), protein: Math.round(value.sum / value.days) }));
+}
+
+function MiniStat({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
+  return (
+    <div>
+      <div className="mb-1 flex items-center justify-center gap-1 text-muted">{icon}{label}</div>
+      <div className="font-extrabold text-ink" dir="ltr">{value}</div>
+    </div>
+  );
 }
 
 function HeroStat({ label, value }: { label: string; value: string }) {

@@ -4,6 +4,8 @@ import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useApp } from "@/components/providers/AppProviders";
 import { TrendChart } from "@/components/charts/TrendChart";
+import { PillTabs } from "@/components/ui/PillTabs";
+import { MultiArcGauge } from "@/components/ui/ArcGauge";
 import { n } from "@/lib/db";
 import { addDaysISO, eachDate, endOfMonth, endOfWeek, formatNumber, formatShortDate, startOfMonth, startOfWeek, todayISO } from "@/lib/format";
 import { kgToDisplay, weightUnitLabel } from "@/lib/units";
@@ -88,12 +90,26 @@ export default function AnalyticsPage() {
 
   return (
     <div className="space-y-4">
-      <h1 className="text-2xl font-bold">التحليلات</h1>
-      <div className="flex flex-wrap gap-2">
-        <button className={`btn ${mode === "week" ? "btn-lime" : "btn-ghost"}`} onClick={() => setMode("week")}>أسبوعي</button>
-        <button className={`btn ${mode === "month" ? "btn-lime" : "btn-ghost"}`} onClick={() => setMode("month")}>شهري</button>
-        <button className={`btn ${mode === "custom" ? "btn-lime" : "btn-ghost"}`} onClick={() => setMode("custom")}>فترة مخصصة</button>
-      </div>
+      <h1 className="text-center text-lg font-extrabold">التحليلات</h1>
+      <p className="text-center text-sm text-muted">النشاط</p>
+      <PillTabs
+        value={mode}
+        onChange={setMode}
+        items={[
+          { id: "week", label: "أسبوعي" },
+          { id: "month", label: "شهري" },
+          { id: "custom", label: "فترة مخصصة" },
+        ]}
+      />
+      <section className="card p-4">
+        <MultiArcGauge
+          rings={[
+            { value: Math.min(100, stats.adherence), color: "var(--teal)" },
+            { value: Math.min(100, profile.calorie_target ? (stats.avgCalories / profile.calorie_target) * 100 : 0), color: "var(--lime)" },
+            { value: Math.min(100, stats.trainingDays * 20), color: "var(--amber)" },
+          ]}
+        />
+      </section>
       {mode === "custom" ? (
         <div className="grid gap-2 sm:grid-cols-2">
           <input className="field" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />

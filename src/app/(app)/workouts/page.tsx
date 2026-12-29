@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useApp } from "@/components/providers/AppProviders";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { DateStrip } from "@/components/ui/DateStrip";
 import { currentUserId } from "@/lib/db";
 import { errorMessage } from "@/lib/errors";
 import { formatArabicDate, todayISO } from "@/lib/format";
@@ -22,6 +23,7 @@ export default function WorkoutsPage() {
   const [exercises, setExercises] = useState<WorkoutPlanExercise[]>([]);
   const [sessions, setSessions] = useState<WorkoutSession[]>([]);
   const [applying, setApplying] = useState(false);
+  const [selectedDate, setSelectedDate] = useState(todayISO());
 
   async function load() {
     const supabase = createClient();
@@ -29,7 +31,7 @@ export default function WorkoutsPage() {
       supabase.from("workout_plans").select("*").order("created_at", { ascending: false }),
       supabase.from("workout_plan_days").select("*").order("sort_order"),
       supabase.from("workout_plan_exercises").select("*").order("sort_order"),
-      supabase.from("workout_sessions").select("*").eq("session_date", todayISO()).neq("status", "cancelled"),
+      supabase.from("workout_sessions").select("*").eq("session_date", selectedDate).neq("status", "cancelled"),
     ]);
     if (planRes.error || dayRes.error || exRes.error || sessionRes.error) {
       toast(planRes.error?.message || dayRes.error?.message || "تعذر تحميل التمارين", "err");
@@ -53,7 +55,7 @@ export default function WorkoutsPage() {
       active = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [profile?.id]);
+  }, [profile?.id, selectedDate]);
 
   const active = plans.find((plan) => plan.is_active && !plan.archived_at) ?? null;
   const trainingDays = active
@@ -79,22 +81,18 @@ export default function WorkoutsPage() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold">التمارين</h1>
-          <p className="text-sm text-muted">{formatArabicDate(todayISO())}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Link className="btn btn-ghost" href="/workouts/plans">الخطط</Link>
-          <Link className="btn btn-ghost" href="/workouts/exercises">مكتبة التمارين</Link>
-          <Link className="btn btn-ghost" href="/workouts/history">السجل</Link>
-        </div>
+      <DateStrip value={selectedDate} onChange={setSelectedDate} title="تمرين اليوم" />
+      <p className="text-center text-sm text-muted">{formatArabicDate(selectedDate)}</p>
+      <div className="flex flex-wrap justify-center gap-2">
+        <Link className="btn btn-ghost" href="/workouts/plans">الخطط</Link>
+        <Link className="btn btn-ghost" href="/workouts/exercises">مكتبة التمارين</Link>
+        <Link className="btn btn-ghost" href="/workouts/history">السجل</Link>
       </div>
 
-      <section className="rounded-[28px] bg-teal p-5 text-white">
-        <div className="text-sm text-white/80">اختاري الحصة التي ستتمرنينها اليوم</div>
-        <h2 className="mt-1 text-2xl font-bold">{active ? active.name : "لا توجد خطة نشطة"}</h2>
-        <p className="mt-1 text-sm text-white/85">لا يوجد يوم أسبوع ثابت. افتحي الحصة للمعاينة ثم ابدئي تمرين اليوم.</p>
+      <section className="hero-teal">
+        <div className="relative z-10 text-sm text-white/80">اختاري الحصة التي ستتمرنينها اليوم</div>
+        <h2 className="relative z-10 mt-1 text-2xl font-extrabold">{active ? active.name : "لا توجد خطة نشطة"}</h2>
+        <p className="relative z-10 mt-1 text-sm text-white/85">لا يوجد يوم أسبوع ثابت. افتحي الحصة للمعاينة ثم ابدئي تمرين اليوم.</p>
       </section>
 
       {!active ? (
@@ -113,13 +111,17 @@ export default function WorkoutsPage() {
               <Link
                 key={day.id}
                 href={`/workouts/day/${day.id}`}
-                className="card flex min-h-28 flex-col justify-between p-5"
+                className="hero-teal flex min-h-32 flex-col justify-between"
               >
-                <div>
-                  <div className="text-2xl font-bold">{dayTitle(day)}</div>
-                  <div className="mt-1 text-sm text-muted">{count} تمارين</div>
+                <div className="relative z-10">
+                  <div className="text-sm text-white/80">الحصة</div>
+                  <div className="text-2xl font-extrabold">{dayTitle(day)}</div>
+                  <div className="mt-1 text-sm text-white/85">{count} تمارين</div>
+                  <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/20">
+                    <div className="h-full rounded-full bg-lime" style={{ width: open ? "70%" : "35%" }} />
+                  </div>
                 </div>
-                <div className="mt-3 text-sm font-semibold text-teal">{open ? "متابعة المعاينة" : "عرض التمارين"}</div>
+                <div className="relative z-10 mt-3 text-sm font-bold text-lime">{open ? "متابعة المعاينة" : "عرض التمارين"}</div>
               </Link>
             );
           })}

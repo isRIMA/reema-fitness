@@ -89,7 +89,7 @@ function InbodyInner() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">تقارير InBody</h1>
+          <h1 className="text-lg font-extrabold">تقارير InBody</h1>
           <p className="text-sm text-muted">العضل والدهون يُقيَّمان بشكل منفصل عن الوزن.</p>
         </div>
         <button className="btn btn-primary" onClick={() => { setEditing(null); setOpen(true); }}>إضافة تقرير</button>

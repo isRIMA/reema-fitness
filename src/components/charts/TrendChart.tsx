@@ -38,7 +38,7 @@ export function TrendChart({
             <XAxis dataKey={xKey} tick={{ fontSize: 11 }} />
             <YAxis tick={{ fontSize: 11 }} />
             <Tooltip />
-            <Bar dataKey={yKey} fill={color} radius={[8, 8, 0, 0]} />
+            <Bar dataKey={yKey} fill={color} radius={[12, 12, 4, 4]} />
           </BarChart>
         ) : (
           <LineChart data={data}>
@@ -46,7 +46,7 @@ export function TrendChart({
             <XAxis dataKey={xKey} tick={{ fontSize: 11 }} />
             <YAxis tick={{ fontSize: 11 }} />
             <Tooltip />
-            <Line type="monotone" dataKey={yKey} stroke={color} strokeWidth={2.5} dot={{ r: 3 }} />
+            <Line type="monotone" dataKey={yKey} stroke={color} strokeWidth={3} dot={{ r: 4, fill: "var(--lime)" }} />
           </LineChart>
         )}
       </ResponsiveContainer>

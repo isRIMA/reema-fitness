@@ -5,6 +5,7 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { useApp } from "@/components/providers/AppProviders";
 import { Modal } from "@/components/ui/Modal";
+import { DateStrip } from "@/components/ui/DateStrip";
 import { currentUserId, n } from "@/lib/db";
 import { formatArabicDate, formatNumber, monthLabel, parseISODate, toISODate, todayISO } from "@/lib/format";
 import { adherencePercent, sumNutrients } from "@/lib/calc/nutrition";
@@ -102,7 +103,7 @@ export default function CalendarPage() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <button className="btn btn-ghost" onClick={() => shift(-1)}>الشهر السابق</button>
-        <h1 className="text-xl font-bold">{monthLabel(year, month)}</h1>
+        <h1 className="text-lg font-extrabold">{monthLabel(year, month)}</h1>
         <button className="btn btn-ghost" onClick={() => shift(1)}>الشهر التالي</button>
       </div>
       <div className="grid grid-cols-7 gap-1 text-center text-xs text-muted">
@@ -120,7 +121,7 @@ export default function CalendarPage() {
             <button
               key={date}
               onClick={() => { setSelected(date); setNoteDraft(notes[date] ?? ""); }}
-              className={`min-h-20 rounded-2xl border p-1 text-right text-[11px] ${date === todayISO() ? "border-teal bg-teal-soft" : "border-line bg-elev"}`}
+              className={`min-h-20 rounded-2xl p-1 text-right text-[11px] ${date === todayISO() ? "bg-teal text-white" : "bg-elev"}`}
             >
               <div className="font-bold">{parseISODate(date).getDate()}</div>
               <div>{calories ? `${Math.round(calories)} سعرة` : "—"}</div>
@@ -134,6 +135,11 @@ export default function CalendarPage() {
       <Modal open={!!selected} title={selected ? formatArabicDate(selected) : ""} onClose={() => setSelected(null)} wide>
         {selected ? (
           <div className="space-y-3">
+            <DateStrip
+              value={selected}
+              onChange={(next) => { setSelected(next); setNoteDraft(notes[next] ?? ""); }}
+              title="تفاصيل اليوم"
+            />
             <p className="text-sm">السعرات {formatNumber(dayTotals.calories)} · البروتين {formatNumber(dayTotals.protein_g, 1)} غ ({adherencePercent(dayTotals.protein_g, n(profile.protein_target_g))}%)</p>
             <p className="text-sm">التمرين: {sessions.some((session) => session.session_date === selected) ? "تم" : "لا"} · الوزن: {logs.some((log) => log.logged_on === selected && log.weight_kg != null) ? "مسجّل" : "غير مسجّل"}</p>
             <ul className="space-y-1 text-sm">

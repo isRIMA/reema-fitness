@@ -87,6 +87,7 @@ test("full fitness tracker flow against local supabase without login", async ({ 
   await expect(page.getByText("خطة اختبار")).toBeVisible();
 
   await page.goto("/dashboard");
+  await expect(page.getByText("استمري بالتقدم!")).toBeVisible({ timeout: 20000 });
   await expect(page.getByText("واصل التقدم")).toBeVisible();
   await expect(page.getByText("247.5").first()).toBeVisible();
   await expect(page.getByText("80.4").first()).toBeVisible();

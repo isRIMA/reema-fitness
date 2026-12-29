@@ -111,7 +111,7 @@ function SettingsForm({ profile }: { profile: Profile }) {
 
   return (
     <form onSubmit={save} className="space-y-4">
-      <h1 className="text-2xl font-bold">الإعدادات والأهداف</h1>
+      <h1 className="text-center text-lg font-extrabold">الإعدادات والأهداف</h1>
       <section className="card grid gap-3 p-4 sm:grid-cols-2">
         <label className="text-sm">الاسم<input className="field mt-1" value={form.display_name ?? ""} onChange={(e) => set("display_name", e.target.value)} /></label>
         <label className="text-sm">العمر<input className="field mt-1" type="number" value={form.age ?? ""} onChange={(e) => set("age", e.target.value ? Number(e.target.value) : null)} /></label>

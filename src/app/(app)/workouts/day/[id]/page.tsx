@@ -79,10 +79,10 @@ export default function WorkoutDayPreviewPage() {
   return (
     <div className="space-y-4 pb-8">
       <Link href="/workouts" className="text-sm font-semibold text-teal">العودة للحصص</Link>
-      <div className="rounded-[28px] bg-teal p-5 text-white">
-        <div className="text-sm text-white/80">{plan?.name}</div>
-        <h1 className="text-3xl font-bold">{day.short_label || day.name}</h1>
-        <p className="mt-1 text-sm text-white/85">معاينة فقط. لن تُسجَّل الجلسة إلا بعد بدء تمرين اليوم.</p>
+      <div className="hero-teal">
+        <div className="relative z-10 text-sm text-white/80">{plan?.name}</div>
+        <h1 className="relative z-10 text-3xl font-extrabold">{day.short_label || day.name}</h1>
+        <p className="relative z-10 mt-1 text-sm text-white/85">معاينة فقط. لن تُسجَّل الجلسة إلا بعد بدء تمرين اليوم.</p>
       </div>
 
       <button className="btn btn-lime w-full py-4 text-lg" disabled={starting || day.is_rest} onClick={() => void start()}>

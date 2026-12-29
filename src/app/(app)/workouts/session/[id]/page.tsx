@@ -174,11 +174,19 @@ export default function SessionPage() {
   return (
     <div className="space-y-4 pb-28">
       <Link href="/workouts" className="text-sm font-semibold text-teal">العودة</Link>
-      <div className="sticky top-2 z-10 rounded-[28px] bg-teal p-4 text-white shadow-lg">
-        <div className="text-sm text-white/80">{formatArabicDate(session.session_date)}</div>
-        <h1 className="text-2xl font-bold">{session.day_name}</h1>
-        <p className="text-sm text-white/85">{session.plan_name} · {doneCount} مجموعة مكتملة</p>
-        {timerOn ? <p className="mt-1 text-lg font-bold">الراحة: {timer} ث</p> : null}
+      <div className="rounded-[28px] bg-elev px-2 pt-2">
+        <div className="flex items-center gap-3 px-2">
+          <h1 className="flex-1 text-center text-lg font-extrabold">جلسة التمرين</h1>
+        </div>
+        <div className="date-strip justify-center">
+          <span className="date-pill">{formatArabicDate(session.session_date).replace(/ \d{4}$/, "")}</span>
+        </div>
+      </div>
+      <div className="sticky top-2 z-10 hero-teal">
+        <div className="relative z-10 text-sm text-white/80">{formatArabicDate(session.session_date)}</div>
+        <h2 className="relative z-10 text-2xl font-extrabold">{session.day_name}</h2>
+        <p className="relative z-10 text-sm text-white/85">{session.plan_name} · {doneCount} مجموعة مكتملة</p>
+        {timerOn ? <p className="relative z-10 mt-1 text-lg font-bold">الراحة: {timer} ث</p> : null}
       </div>
 
       {session.notes ? <p className="card p-4 text-sm leading-7">{session.notes}</p> : null}

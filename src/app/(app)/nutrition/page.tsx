@@ -7,6 +7,8 @@ import { useApp } from "@/components/providers/AppProviders";
 import { Modal } from "@/components/ui/Modal";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ProgressRing } from "@/components/ui/ProgressRing";
+import { DateStrip } from "@/components/ui/DateStrip";
+import { PillTabs } from "@/components/ui/PillTabs";
 import { currentUserId, n } from "@/lib/db";
 import { errorMessage } from "@/lib/errors";
 import { mealEntrySchema } from "@/lib/validations";
@@ -198,16 +200,12 @@ function NutritionInner() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold">التغذية والسعرات</h1>
-          <p className="text-sm text-muted">{formatArabicDate(date)}</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button className="btn btn-ghost" onClick={() => setDate(addDaysISO(date, -1))}>اليوم السابق</button>
-          <input className="field w-auto" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-          <button className="btn btn-ghost" onClick={() => setDate(addDaysISO(date, 1))}>اليوم التالي</button>
-        </div>
+      <DateStrip value={date} onChange={setDate} title="التغذية والسعرات" />
+      <p className="text-center text-sm text-muted">{formatArabicDate(date)}</p>
+      <div className="flex flex-wrap justify-center gap-2">
+        <button className="btn btn-ghost" onClick={() => setDate(addDaysISO(date, -1))}>اليوم السابق</button>
+        <input className="field w-auto" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        <button className="btn btn-ghost" onClick={() => setDate(addDaysISO(date, 1))}>اليوم التالي</button>
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -215,12 +213,16 @@ function NutritionInner() {
         <button className="btn btn-ghost" onClick={() => setCopyOpen(true)}>نسخ من يوم سابق</button>
         <button className="btn btn-ghost" onClick={() => setLibraryOpen(true)}>مكتبة الأطعمة</button>
         <button className="btn btn-ghost" onClick={() => setRecipeOpen(true)}>الوصفات</button>
-        {(["day", "week", "month"] as const).map((item) => (
-          <button key={item} className={`btn ${range === item ? "btn-lime" : "btn-ghost"}`} onClick={() => setRange(item)}>
-            {item === "day" ? "اليوم" : item === "week" ? "أسبوعي" : "شهري"}
-          </button>
-        ))}
       </div>
+      <PillTabs
+        value={range}
+        onChange={setRange}
+        items={[
+          { id: "day", label: "اليوم" },
+          { id: "week", label: "أسبوعي" },
+          { id: "month", label: "شهري" },
+        ]}
+      />
 
       <section className="card grid gap-4 p-4 sm:grid-cols-[auto_1fr]">
         <ProgressRing
