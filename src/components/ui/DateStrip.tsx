@@ -47,7 +47,7 @@ export function DateStrip({
       ignoreScroll.current = false;
     }, 250);
     return () => window.clearTimeout(timer);
-  }, [value, from, to]);
+  }, [value]);
 
   function onScroll() {
     if (ignoreScroll.current) return;
@@ -142,6 +142,8 @@ export function DateStrip({
         className="sr-only"
         type="date"
         value={value}
+        min={dates[0]}
+        max={dates.at(-1)}
         onChange={(event) => {
           if (event.target.value) {
             setAnchor(event.target.value);
