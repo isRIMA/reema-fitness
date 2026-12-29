@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
   --bg: #f3f7f6;
   --bg-elev: #ffffff;
@@ -58,6 +60,9 @@
 * { box-sizing: border-box; }
 
 html, body { min-height: 100%; }
+
+html { color-scheme: light; }
+html.dark { color-scheme: dark; }
 
 body {
   margin: 0;
@@ -142,10 +147,10 @@ input, select, textarea { color: var(--ink); }
 .dash-hero {
   position: relative;
   overflow: hidden;
-  border-radius: 32px;
+  border-radius: 24px;
   background: #04b7cb;
   color: white;
-  padding: 1.1rem 1.05rem 1.15rem;
+  padding: 0.65rem 0.75rem 0.7rem;
 }
 
 .dash-hero-rings,
@@ -178,9 +183,9 @@ input, select, textarea { color: var(--ink); }
 }
 
 .dash-hero-inner {
-  border-radius: 26px;
+  border-radius: 18px;
   background: #0298b0;
-  padding: 0.9rem 0.9rem 0.4rem;
+  padding: 0.45rem 0.55rem 0.35rem;
 }
 
 .hero-teal {

@@ -215,8 +215,7 @@ function SettingsForm({ profile }: { profile: Profile }) {
           </select>
         </label>
         <label className="text-sm">المظهر
-          <select className="field mt-1" value={form.theme ?? "system"} onChange={(e) => set("theme", e.target.value as ThemePref)}>
-            <option value="system">حسب النظام</option>
+          <select className="field mt-1" value={form.theme === "dark" ? "dark" : "light"} onChange={(e) => set("theme", e.target.value as ThemePref)}>
             <option value="light">فاتح</option>
             <option value="dark">داكن</option>
           </select>

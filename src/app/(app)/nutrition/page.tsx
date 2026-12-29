@@ -6,14 +6,12 @@ import { createClient } from "@/lib/supabase/client";
 import { useApp } from "@/components/providers/AppProviders";
 import { Modal } from "@/components/ui/Modal";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { ProgressRing } from "@/components/ui/ProgressRing";
 import { DateStrip } from "@/components/ui/DateStrip";
-import { PillTabs } from "@/components/ui/PillTabs";
 import { BookOpen, ChefHat, Copy, Flame, Pencil, Plus, Star, Trash2 } from "lucide-react";
 import { currentUserId, n } from "@/lib/db";
 import { errorMessage } from "@/lib/errors";
 import { mealEntrySchema } from "@/lib/validations";
-import { addDaysISO, endOfMonth, endOfWeek, formatArabicDate, formatNumber, startOfMonth, startOfWeek, todayISO } from "@/lib/format";
+import { addDaysISO, formatArabicDate, formatNumber, todayISO } from "@/lib/format";
 import { adherencePercent, recipePerServing, scaleNutrients, sumNutrients } from "@/lib/calc/nutrition";
 import {
   MEAL_LABELS,
@@ -38,8 +36,6 @@ function NutritionInner() {
   const [foods, setFoods] = useState<Food[]>([]);
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [favorites, setFavorites] = useState<FavoriteMeal[]>([]);
-  const [range, setRange] = useState<"day" | "week" | "month">("day");
-  const [rangeEntries, setRangeEntries] = useState<MealEntry[]>([]);
   const [addOpen, setAddOpen] = useState(params.get("add") === "1");
   const [edit, setEdit] = useState<MealEntry | null>(null);
   const [libraryOpen, setLibraryOpen] = useState(false);
@@ -54,21 +50,17 @@ function NutritionInner() {
     setLoading(true);
     const supabase = createClient();
     try {
-      const from = range === "week" ? startOfWeek(date, profile.week_start_day) : range === "month" ? startOfMonth(date) : date;
-      const to = range === "week" ? endOfWeek(date, profile.week_start_day) : range === "month" ? endOfMonth(date) : date;
-      const [entryRes, foodRes, recipeRes, favRes, rangeRes] = await Promise.all([
+      const [entryRes, foodRes, recipeRes, favRes] = await Promise.all([
         supabase.from("meal_entries").select("*").eq("entry_date", date).order("created_at"),
         supabase.from("foods").select("*").order("name"),
         supabase.from("recipes").select("*").order("name"),
         supabase.from("favorite_meals").select("*").order("created_at", { ascending: false }),
-        supabase.from("meal_entries").select("*").gte("entry_date", from).lte("entry_date", to),
       ]);
-      for (const res of [entryRes, foodRes, recipeRes, favRes, rangeRes]) if (res.error) throw res.error;
+      for (const res of [entryRes, foodRes, recipeRes, favRes]) if (res.error) throw res.error;
       setEntries((entryRes.data ?? []) as MealEntry[]);
       setFoods((foodRes.data ?? []) as Food[]);
       setRecipes((recipeRes.data ?? []) as Recipe[]);
       setFavorites((favRes.data ?? []) as FavoriteMeal[]);
-      setRangeEntries((rangeRes.data ?? []) as MealEntry[]);
     } catch (err) {
       toast(errorMessage(err, "تعذر تحميل سجل التغذية"), "err");
     } finally {
@@ -87,11 +79,9 @@ function NutritionInner() {
       active = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [date, range, profile?.id]);
+  }, [date, profile?.id]);
 
   const totals = useMemo(() => sumNutrients(entries.map(asNutrients)), [entries]);
-  const rangeTotals = useMemo(() => sumNutrients(rangeEntries.map(asNutrients)), [rangeEntries]);
-  const rangeDays = useMemo(() => new Set(rangeEntries.map((item) => item.entry_date)).size || 1, [rangeEntries]);
 
   async function removeEntry(id: string) {
     if (!confirm("حذف هذا الصنف من السجل؟")) return;
@@ -199,25 +189,6 @@ function NutritionInner() {
     <div className="space-y-4">
       <DateStrip value={date} onChange={setDate} title="التغذية والسعرات" />
 
-      <PillTabs
-        value={range}
-        onChange={setRange}
-        items={[
-          { id: "day", label: "اليوم" },
-          { id: "week", label: "أسبوعي" },
-          { id: "month", label: "شهري" },
-        ]}
-      />
-
-      <section className="card p-4">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <MacroRing label="السعرات" value={totals.calories} target={profile.calorie_target} unit="" />
-          <MacroRing label="البروتين" value={totals.protein_g} target={n(profile.protein_target_g)} unit="غ" />
-          <MacroRing label="الكارب" value={totals.carbs_g} target={n(profile.carbs_target_g)} unit="غ" />
-          <MacroRing label="الدهون" value={totals.fat_g} target={n(profile.fat_target_g)} unit="غ" />
-        </div>
-      </section>
-
       <section className="card p-4">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-lg font-extrabold">السعرات الحرارية</h2>
@@ -245,16 +216,6 @@ function NutritionInner() {
         <IconAction label="مكتبة الأطعمة" tone="amber" onClick={() => setLibraryOpen(true)}><BookOpen size={22} /></IconAction>
         <IconAction label="الوصفات" tone="teal" onClick={() => setRecipeOpen(true)}><ChefHat size={22} /></IconAction>
       </div>
-
-      {range !== "day" ? (
-        <section className="card p-4">
-          <h2 className="font-bold">ملخص {range === "week" ? "الأسبوع" : "الشهر"}</h2>
-          <p className="mt-2 text-sm text-muted">
-            المجموع {formatNumber(rangeTotals.calories)} سعرة · المتوسط اليومي {formatNumber(rangeTotals.calories / rangeDays)} سعرة ·
-            بروتين {formatNumber(rangeTotals.protein_g / rangeDays, 1)} غ
-          </p>
-        </section>
-      ) : null}
 
       {loading ? <p className="text-muted">جارٍ تحميل الوجبات...</p> : null}
 
@@ -396,20 +357,6 @@ function IconAction({
       <span className={`flex h-14 w-14 items-center justify-center rounded-full ${circle}`}>{children}</span>
       <span className="text-[11px] font-bold text-muted">{label}</span>
     </button>
-  );
-}
-
-function MacroRing({ label, value, target, unit }: { label: string; value: number; target: number; unit: string }) {
-  return (
-    <div className="flex flex-col items-center gap-1">
-      <ProgressRing
-        value={adherencePercent(value, target)}
-        label={`${adherencePercent(value, target)}%`}
-        sub={label}
-        size={92}
-      />
-      <div className="text-[11px] text-muted">{formatNumber(value, 1)}{unit ? ` ${unit}` : ""}</div>
-    </div>
   );
 }
 

@@ -223,11 +223,8 @@ function WorkoutsInner() {
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={card.image} alt={card.label} className="block h-auto w-full" />
                   {card.done ? (
-                    <div className="absolute inset-x-3 bottom-3 flex items-center gap-2 rounded-full bg-white/90 px-3 py-1 text-sm font-bold text-teal-deep">
-                      <Check size={16} /> مكتملة
-                      <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-card">
-                        <span className="block h-full w-full bg-lime" />
-                      </span>
+                    <div className="absolute inset-0 flex items-center justify-center bg-black/45">
+                      <Check size={72} strokeWidth={3} className="text-white" aria-label="مكتملة هذا الأسبوع" />
                     </div>
                   ) : null}
                 </>

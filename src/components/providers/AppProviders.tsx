@@ -20,17 +20,16 @@ type AppContextValue = {
 const AppContext = createContext<AppContextValue | null>(null);
 
 function applyTheme(theme: ThemePref) {
-  const dark =
-    theme === "dark" ||
-    (theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+  const dark = theme === "dark";
   document.documentElement.classList.toggle("dark", dark);
+  document.documentElement.style.colorScheme = dark ? "dark" : "light";
 }
 
 export function AppProviders({ children }: { children: React.ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
   const [toasts, setToasts] = useState<Toast[]>([]);
-  const [theme, setTheme] = useState<ThemePref>("system");
+  const [theme, setTheme] = useState<ThemePref>("light");
 
   const toast = useCallback((text: string, kind: "ok" | "err" = "ok") => {
     const id = Date.now() + Math.random();
@@ -81,10 +80,6 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     applyTheme(theme);
-    const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const onChange = () => applyTheme(theme);
-    media.addEventListener("change", onChange);
-    return () => media.removeEventListener("change", onChange);
   }, [theme]);
 
   const value = useMemo(
