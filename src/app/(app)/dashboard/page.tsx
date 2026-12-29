@@ -12,6 +12,7 @@ import { addDaysISO, endOfWeek, formatNumber, startOfWeek, todayISO } from "@/li
 import { currentUserId, n } from "@/lib/db";
 import { stepsGoal, stepsPercent } from "@/lib/cardio";
 import { dailyWorkoutGoalPercent, foodWorkoutStreak } from "@/lib/streak";
+import { motivationForDay } from "@/lib/motivation";
 import type { CardioLog, DailySteps, MealEntry, WorkoutSession } from "@/lib/types";
 import { errorMessage } from "@/lib/errors";
 
@@ -109,47 +110,45 @@ function DashboardInner() {
   }
 
   return (
-    <div className="space-y-2">
+    <>
+    <div className="dash-page">
       <section className="dash-hero">
         <div className="dash-hero-rings" aria-hidden />
         <div className="relative z-10 text-right">
-          <div className="text-[11px] font-medium text-white/90">أهلاً</div>
-          <div className="flex items-center justify-start gap-1">
-            <div className="text-[28px] font-extrabold leading-none text-[#f4e36a]">{profile.display_name || "ريما"}</div>
-            <Sparkles />
-          </div>
-          <p className="mt-1 text-[11px] leading-4 text-white">واصلي التقدم، ملخص يومك من لياقتك المسجلة فقط.</p>
+          <div className="text-[13px] font-medium text-white/90">أهلاً</div>
+          <div className="text-[34px] font-extrabold leading-none text-[#f4e36a]">{profile.display_name || "ريما"}</div>
+          <p className="mt-1 min-h-8 text-[11px] leading-4 text-white">{motivationForDay()}</p>
         </div>
 
-        <div className="relative z-10 mt-2 grid grid-cols-3 gap-1.5 text-center">
+        <div className="relative z-10 mt-2.5 grid grid-cols-3 gap-2 text-center">
           <HeroStat label="المستهلكات" value={formatNumber(consumed, 1)} />
           <HeroStat label="الهدف" value={formatNumber(target)} />
           <HeroStat label="المتبقي" value={formatNumber(left, 1)} />
         </div>
 
-        <div className="dash-hero-inner relative z-10 mt-2">
-          <div className="flex items-end gap-1">
+        <div className="dash-hero-inner relative z-10 mt-2.5">
+          <div className="flex h-full items-end gap-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/dashboard/woman.png" alt="" className="h-[78px] w-auto shrink-0 object-contain" />
-            <div className="min-w-0 flex-1 pb-0.5">
-              <div className="flex items-center gap-1">
-                <Flame size={14} className="text-[#b6f23a]" fill="currentColor" />
-                <Flame size={14} className="text-[#b6f23a]" fill="currentColor" />
-                <Flame size={14} className="text-white" fill="currentColor" />
+            <img src="/dashboard/woman.png" alt="" className="dash-hero-figure shrink-0" />
+            <div className="flex min-w-0 flex-1 flex-col justify-center pb-1">
+              <div className="flex items-center gap-1.5">
+                <div className="text-[26px] font-extrabold leading-none text-[#f4e36a]">المستهلكات</div>
+                <Flame size={16} className="text-[#b6f23a]" fill="currentColor" />
+                <Flame size={16} className="text-[#b6f23a]" fill="currentColor" />
+                <Flame size={16} className="text-white" fill="currentColor" />
               </div>
-              <div className="text-[22px] font-extrabold leading-none text-[#f4e36a]">المستهلكات</div>
-              <div className="mt-1 text-[11px] font-semibold text-white">
-                {formatNumber(consumed, 1)} كالوري • من {formatNumber(target)}
-              </div>
-              <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-[#b7e7ee]">
+              <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-[#b7e7ee]">
                 <div className="h-full rounded-full bg-[#b6f23a]" style={{ width: `${caloriePct}%` }} />
+              </div>
+              <div className="mt-1.5 text-[12px] font-semibold text-white">
+                {formatNumber(consumed, 1)} كالوري • من {formatNumber(target)}
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      <section className="card grid grid-cols-3 gap-1 px-2 py-2">
+      <section className="card grid shrink-0 grid-cols-3 gap-1 px-2 py-3">
         <RingStat label="السعرات" value={caloriePct} detail={`${formatNumber(consumed, 0)} / ${formatNumber(target)}`} />
         <RingStat label="التمرين" value={workoutPct} detail={`${workoutPct}%`} />
         <button type="button" className="text-center" onClick={() => setStepsOpen(true)} aria-label={`خطوات ${formatNumber(daySteps)} / ${formatNumber(goal)}`}>
@@ -157,29 +156,30 @@ function DashboardInner() {
         </button>
       </section>
 
-      <section className="card px-3 py-2">
+      <section className="card shrink-0 px-3 py-3">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-bold">هذا الأسبوع</h2>
+          <h2 className="text-base font-bold">هذا الأسبوع</h2>
           <div className="flex items-center gap-1">
-            <Flame className="text-amber" fill="currentColor" size={16} />
-            <div className="text-sm font-extrabold">{streak} أيام</div>
+            <Flame className="text-amber" fill="currentColor" size={18} />
+            <div className="text-base font-extrabold">{streak} أيام</div>
           </div>
         </div>
-        <div className="mt-2 flex items-center justify-between gap-2">
+        <div className="mt-2.5 flex items-center justify-between gap-2">
           {[0, 1, 2, 3].map((index) => {
             const done = index < checkedDays;
             return (
               <div
                 key={index}
-                className={`flex h-10 w-10 items-center justify-center rounded-full ${done ? "bg-lime text-[#1e2a32]" : "bg-card text-muted"}`}
+                className={`flex h-12 w-12 items-center justify-center rounded-full ${done ? "bg-lime text-[#1e2a32]" : "bg-card text-muted"}`}
                 aria-label={done ? `يوم تمرين ${index + 1} مكتمل` : `يوم تمرين ${index + 1}`}
               >
-                {done ? <Check size={18} strokeWidth={3} /> : <span className="text-xs font-bold">{index + 1}</span>}
+                {done ? <Check size={22} strokeWidth={3} /> : <span className="text-sm font-bold">{index + 1}</span>}
               </div>
             );
           })}
         </div>
       </section>
+    </div>
 
       <Modal open={stepsOpen} title="خطوات اليوم" onClose={() => setStepsOpen(false)}>
         <StepsForm
@@ -189,32 +189,22 @@ function DashboardInner() {
           onSubmit={(steps) => void saveSteps(steps)}
         />
       </Modal>
-    </div>
+    </>
   );
 }
 
 function HeroStat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-[16px] bg-white/20 px-1 py-1.5">
-      <div className="text-[11px] font-semibold text-white">{label}</div>
-      <div className="mt-0.5 text-[18px] font-extrabold leading-none text-white">{value}</div>
+    <div className="rounded-[18px] bg-white/20 px-1 py-2">
+      <div className="text-[12px] font-semibold text-white">{label}</div>
+      <div className="mt-1 text-[22px] font-extrabold leading-none text-white">{value}</div>
     </div>
   );
 }
 
-function Sparkles() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 28 28" aria-hidden className="mb-2">
-      <path d="M8 16 L4 10" stroke="#f4e36a" strokeWidth="2.4" strokeLinecap="round" />
-      <path d="M12 12 L10 5" stroke="#f4e36a" strokeWidth="2.4" strokeLinecap="round" />
-      <path d="M16 14 L20 8" stroke="#f4e36a" strokeWidth="2.4" strokeLinecap="round" />
-    </svg>
-  );
-}
-
 function RingStat({ label, value, detail }: { label: string; value: number; detail: string }) {
-  const size = 72;
-  const stroke = 7;
+  const size = 86;
+  const stroke = 8;
   const radius = (size - stroke) / 2;
   const circ = 2 * Math.PI * radius;
   const pct = Math.max(0, Math.min(100, value));
@@ -235,10 +225,10 @@ function RingStat({ label, value, detail }: { label: string; value: number; deta
             strokeDashoffset={circ - (pct / 100) * circ}
           />
         </svg>
-        <div className="absolute inset-0 flex items-center justify-center text-[11px] font-extrabold text-teal">{Math.round(pct)}%</div>
+        <div className="absolute inset-0 flex items-center justify-center text-[13px] font-extrabold text-teal">{Math.round(pct)}%</div>
       </div>
-      <div className="mt-1 text-[11px] font-bold">{label}</div>
-      <div className="text-[10px] text-muted">{detail}</div>
+      <div className="mt-1 text-[12px] font-bold">{label}</div>
+      <div className="text-[11px] text-muted">{detail}</div>
     </div>
   );
 }

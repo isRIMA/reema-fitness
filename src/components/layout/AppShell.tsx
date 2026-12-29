@@ -80,7 +80,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </nav>
       </aside>
 
-      <div className={`flex min-h-screen flex-col pt-[env(safe-area-inset-top)] lg:pb-0 lg:pt-0 ${pathname === "/dashboard" ? "pb-[calc(5.1rem+env(safe-area-inset-bottom))]" : "pb-[calc(9.5rem+env(safe-area-inset-bottom))]"}`}>
+      <div className={`flex min-h-screen flex-col pt-[env(safe-area-inset-top)] lg:pb-0 lg:pt-0 ${pathname === "/dashboard" ? "pb-[calc(4.35rem+env(safe-area-inset-bottom))]" : "pb-[calc(9.5rem+env(safe-area-inset-bottom))]"}`}>
         <main className={`mx-auto w-full max-w-5xl flex-1 px-4 sm:px-6 ${pathname === "/dashboard" ? "py-2" : "py-4"}`}>{children}</main>
       </div>
 

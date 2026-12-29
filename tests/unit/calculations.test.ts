@@ -10,6 +10,7 @@ import { cardioTitle, stepsGoal, stepsPercent } from "../../src/lib/cardio";
 import { generateIntervalRounds, parseDurationMinutes, roundsDuration, roundsSummary } from "../../src/lib/cardio-rounds";
 import { cardioLogSchema, dailyStepsSchema } from "../../src/lib/validations";
 import { dailyWorkoutGoalPercent, foodWorkoutStreak } from "../../src/lib/streak";
+import { DAILY_MOTIVATIONS, motivationForDay, riyadhDayOfYear } from "../../src/lib/motivation";
 
 describe("nutrition scaling", () => {
   it("scales a per-100g food to 150g", () => {
@@ -221,5 +222,18 @@ describe("dashboard goals", () => {
   it("counts a streak ending yesterday when today is incomplete", () => {
     expect(foodWorkoutStreak(["2026-12-27", "2026-12-28"], "2026-12-29")).toBe(2);
     expect(foodWorkoutStreak(["2026-12-28", "2026-12-29"], "2026-12-29")).toBe(2);
+  });
+});
+
+describe("daily motivation", () => {
+  it("keeps at least 60 short lines and picks one by the Riyadh day", () => {
+    expect(DAILY_MOTIVATIONS.length).toBeGreaterThanOrEqual(60);
+    expect(new Set(DAILY_MOTIVATIONS).size).toBe(DAILY_MOTIVATIONS.length);
+    const morning = new Date("2026-12-29T06:00:00+03:00");
+    const night = new Date("2026-12-29T23:30:00+03:00");
+    const nextDay = new Date("2026-12-30T00:30:00+03:00");
+    expect(motivationForDay(morning)).toBe(motivationForDay(night));
+    expect(motivationForDay(morning)).toBe(DAILY_MOTIVATIONS[riyadhDayOfYear(morning) % DAILY_MOTIVATIONS.length]);
+    expect(motivationForDay(nextDay)).not.toBe(motivationForDay(morning));
   });
 });

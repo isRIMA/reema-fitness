@@ -14,6 +14,7 @@
 | dead-bug.svg | رسم توضيحي أصلي لهذا التطبيق | تطبيق متتبع اللياقة | استخدام داخل التطبيق | لا توجد صورة مرخّصة لهذا التمرين في المصادر المستخدمة |
 | squat.jpg | Barbell Full Squat | Workout Guru | CC BY-SA 4.0 | https://wger.de |
 | romanian-deadlift.jpg | Romanian Deadlift | غير مذكور في المصدر | CC BY-SA 4.0 | https://wger.de |
+| lying-leg-curl.jpg | Leg Curls (laying) | gustavo5 | CC BY-SA 4.0 | https://wger.de |
 | walking-lunges.jpg | Dumbbell Lunges Walking | nishant0712 | CC BY-SA 4.0 | https://wger.de |
 | leg-extension.jpg | Leg Extension | gustavo5 | CC BY-SA 4.0 | https://wger.de |
 | hip-abduction.jpg | Machine Hip Abduction | غير مذكور في المصدر | CC BY-SA 4.0 | https://wger.de |

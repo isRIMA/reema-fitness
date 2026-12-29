@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import path from "node:path";
+import { motivationForDay } from "../src/lib/motivation";
 
 test("full fitness tracker flow against local supabase without login", async ({ page }) => {
   page.on("dialog", (dialog) => dialog.accept());
@@ -143,7 +144,7 @@ test("full fitness tracker flow against local supabase without login", async ({ 
   await expect(page.getByText("حُفظت الإعدادات")).toBeVisible();
 
   await page.goto("/dashboard");
-  await expect(page.getByText("واصلي التقدم، ملخص يومك من لياقتك المسجلة فقط.")).toBeVisible({ timeout: 20000 });
+  await expect(page.getByText(motivationForDay())).toBeVisible({ timeout: 20000 });
   await expect(page.getByText("247.5").first()).toBeVisible();
 
   await page.goto("/calendar");
@@ -159,6 +160,10 @@ test("full fitness tracker flow against local supabase without login", async ({ 
   await expect(page.getByRole("link", { name: /علوي 2/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /سفلي 1/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /سفلي 2/ })).toBeVisible();
+  await page.getByRole("link", { name: /سفلي 1/ }).click();
+  await expect(page.getByText("ثني الرجل منبطحة")).toBeVisible({ timeout: 15000 });
+  await expect(page.getByText("رفعة رومانية")).toHaveCount(0);
+  await page.goto("/workouts");
   await page.getByRole("link", { name: /علوي 1/ }).click();
   await page.waitForURL(/workouts\/day\//, { timeout: 30000 });
   await expect(page.getByText("ضغط صدر مائل بالدمبل")).toBeVisible({ timeout: 15000 });

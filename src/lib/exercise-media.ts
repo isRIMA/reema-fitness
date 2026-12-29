@@ -15,6 +15,7 @@ export const EXERCISE_IMAGE_CREDITS: ExerciseImageCredit[] = [
   { file: "/exercises/dead-bug.svg", exercise: "Dead Bug", author: "رسم توضيحي أصلي للتطبيق", license: "استخدام داخل التطبيق", source: "لا توجد صورة مرخّصة في المصادر المستخدمة" },
   { file: "/exercises/squat.jpg", exercise: "Barbell Full Squat", author: "Workout Guru", license: "CC BY-SA 4.0", source: "https://wger.de" },
   { file: "/exercises/romanian-deadlift.jpg", exercise: "Romanian Deadlift", author: "غير مذكور في wger", license: "CC BY-SA 4.0", source: "https://wger.de" },
+  { file: "/exercises/lying-leg-curl.jpg", exercise: "Leg Curls (laying)", author: "gustavo5", license: "CC BY-SA 4.0", source: "https://wger.de" },
   { file: "/exercises/walking-lunges.jpg", exercise: "Dumbbell Lunges Walking", author: "nishant0712", license: "CC BY-SA 4.0", source: "https://wger.de" },
   { file: "/exercises/leg-extension.jpg", exercise: "Leg Extension", author: "gustavo5", license: "CC BY-SA 4.0", source: "https://wger.de" },
   { file: "/exercises/hip-abduction.jpg", exercise: "Machine Hip Abduction", author: "غير مذكور في wger", license: "CC BY-SA 4.0", source: "https://wger.de" },

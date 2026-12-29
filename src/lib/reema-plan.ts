@@ -48,6 +48,7 @@ export const REEMA_EXERCISES: TemplateExercise[] = [
   { key: "deadbug", name: "ديد باغ", muscle: "بطن", image: "/exercises/dead-bug.svg", instructions: "Dead Bug. أسفل الظهر ملاصق للأرض طوال الحركة. 10–12 لكل جهة." },
   { key: "squat", name: "سكوات", muscle: "أرجل", image: "/exercises/squat.jpg", instructions: "Squat بالبار أو السميث أو الغوبلت. انزلي بمدى كامل وبتحكم." },
   { key: "rdl", name: "رفعة رومانية", muscle: "خلفيات وأرداف", image: "/exercises/romanian-deadlift.jpg", instructions: "Romanian Deadlift. حركة الورك للخلف مع إطالة الخلفيات والأرداف." },
+  { key: "lyingcurl", name: "ثني الرجل منبطحة", muscle: "خلفيات", image: "/exercises/lying-leg-curl.jpg", instructions: "Lying Leg Curl. استلقي على الجهاز واثني الرجلين، ثم انزلي ببطء وتحكّم. يبني الخلفيات بدون ضغط على أسفل الظهر." },
   { key: "lunge", name: "اندفاع مشي أو سبليت سكوات", muscle: "أرجل", image: "/exercises/walking-lunges.jpg", instructions: "Walking Lunges / Split Squat. خطوة متوسطة وتحكم في النزول. 10 لكل رجل." },
   { key: "legext", name: "رفرفة أمامية للفخذ", muscle: "فخذ أمامي", image: "/exercises/leg-extension.jpg", instructions: "Leg Extension. ثبات ثانية في الأعلى لعزل الفخذ الأمامي." },
   { key: "abduction", name: "إبعاد الرجلين", muscle: "أرداف", image: "/exercises/hip-abduction.jpg", instructions: "Hip Abduction. للأرداف الجانبية وتناسق الحوض." },
@@ -102,7 +103,7 @@ export const REEMA_DAYS: TemplateDay[] = [
     cardio: "بعد الحصة: 20 دقيقة مشي خفيف أو راحة.",
     exercises: [
       { key: "squat", sets: 3, min: 6, max: 10, rest: 150, alternative: "بار أو سميث أو غوبلت", incrementMin: 2.5, incrementMax: 5 },
-      { key: "rdl", sets: 3, min: 8, max: 10, rest: 150, incrementMin: 2.5, incrementMax: 5 },
+      { key: "lyingcurl", sets: 3, min: 10, max: 12, rest: 90, incrementMin: 2.5, incrementMax: 5, notes: "نزول بطيء وتحكّم، يبني الخلفيات بدون ضغط على أسفل الظهر" },
       { key: "lunge", sets: 3, min: 10, max: 10, rest: 90, perSide: true, alternative: "Walking Lunges أو Split Squat", incrementMin: 1, incrementMax: 2 },
       { key: "legext", sets: 3, min: 12, max: 15, rest: 75, incrementMin: 2.5, incrementMax: 5 },
       { key: "abduction", sets: 3, min: 12, max: 15, rest: 60, incrementMin: 2.5, incrementMax: 5 },
