@@ -35,14 +35,18 @@ test("full fitness tracker flow against local supabase without login", async ({ 
   await expect(page.getByText("قيم هذا الصنف: 247.5")).toBeVisible();
   await page.getByRole("button", { name: "حفظ", exact: true }).click();
   await expect(page.getByText("صدر دجاج")).toBeVisible();
-  await expect(page.getByRole("cell", { name: "247.5" })).toBeVisible();
+  await expect(page.getByText("صدر دجاج").first()).toBeVisible();
+  await expect(page.getByText("247.5 سعرة").first()).toBeVisible();
 
-  await page.goto("/body");
+  await page.goto("/body?add=1");
+  await expect(page.getByRole("heading", { name: "قياسات الجسم" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "تسجيل قياس" })).toHaveCount(0);
   await page.getByRole("button", { name: "تسجيل قياس" }).click();
+  await expect(page.getByText("قياسات إضافية")).toHaveCount(0);
   await page.getByLabel("الوزن (كغ)").fill("80.4");
   await page.getByLabel("الخصر (سم)").fill("84");
   await page.getByRole("button", { name: "حفظ", exact: true }).click();
-  await expect(page.getByText("80.4")).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole("article").getByText("الوزن 80.4 كغ")).toBeVisible({ timeout: 15000 });
 
   await page.goto("/inbody");
   await page.getByRole("button", { name: "إضافة تقرير" }).click();
@@ -128,7 +132,7 @@ test("full fitness tracker flow against local supabase without login", async ({ 
   await expect(page.getByRole("button", { name: "ابدئي تمرين اليوم" })).toBeVisible();
 
   await page.goto("/analytics");
-  await expect(page.getByText("التحليلات")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "التحليلات" })).toBeVisible();
 
   await page.goto("/data");
   await expect(page.getByText("البيانات والنسخ الاحتياطي")).toBeVisible();

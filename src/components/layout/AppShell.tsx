@@ -129,7 +129,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <QuickIcon href="/nutrition?add=1" label="أكل" tone="teal" onClick={() => setQuickOpen(false)}><Utensils size={24} /></QuickIcon>
               <QuickIcon href="/workouts?choose=1" label="تمرين" tone="lime" onClick={() => setQuickOpen(false)}><Dumbbell size={24} /></QuickIcon>
               <QuickIcon href="/dashboard?steps=1" label="خطوات" tone="amber" onClick={() => setQuickOpen(false)}><Footprints size={24} /></QuickIcon>
-              <QuickIcon href="/body?add=1" label="وزن/قياس" tone="amber" onClick={() => setQuickOpen(false)}><Scale size={24} /></QuickIcon>
+              <QuickIcon href="/body" label="وزن/قياس" tone="amber" onClick={() => setQuickOpen(false)}><Scale size={24} /></QuickIcon>
               <QuickIcon href="/inbody?add=1" label="InBody" tone="teal" onClick={() => setQuickOpen(false)}><ScanLine size={24} /></QuickIcon>
             </div>
           </div>

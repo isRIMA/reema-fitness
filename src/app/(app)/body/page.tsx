@@ -1,52 +1,49 @@
 "use client";
 
-import { FormEvent, Suspense, useEffect, useMemo, useState } from "react";
+import { FormEvent, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useApp } from "@/components/providers/AppProviders";
 import { BodyDiagram } from "@/components/body/BodyDiagram";
 import { TrendChart } from "@/components/charts/TrendChart";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Modal } from "@/components/ui/Modal";
-import { DateStrip } from "@/components/ui/DateStrip";
 import { currentUserId, n } from "@/lib/db";
 import { addDaysISO, formatArabicDate, formatNumber, formatShortDate, todayISO } from "@/lib/format";
 import { delta, formatDelta } from "@/lib/calc/compare";
 import { cmToDisplay, displayToCm, displayToKg, kgToDisplay, lengthUnitLabel, weightUnitLabel } from "@/lib/units";
-import { BODY_FIELDS, type BodyLog, type CustomMeasurementDef, type CustomMeasurementValue } from "@/lib/types";
+import { BODY_FIELDS, type BodyLog } from "@/lib/types";
+
+const FIGURE_FIELDS = BODY_FIELDS.filter((field) => field.key !== "weight_kg");
 
 function BodyInner() {
   const { profile, toast } = useApp();
   const params = useSearchParams();
   const [logs, setLogs] = useState<BodyLog[]>([]);
-  const [defs, setDefs] = useState<CustomMeasurementDef[]>([]);
-  const [values, setValues] = useState<CustomMeasurementValue[]>([]);
-  const [open, setOpen] = useState(params.get("add") === "1" || Boolean(params.get("date")));
+  const [open, setOpen] = useState(Boolean(params.get("date")));
   const [editing, setEditing] = useState<BodyLog | null>(null);
   const [metric, setMetric] = useState<(typeof BODY_FIELDS)[number]["key"]>("weight_kg");
   const [a, setA] = useState("");
   const [b, setB] = useState("");
   const [spot, setSpot] = useState("chest");
-  const [customName, setCustomName] = useState("");
-  const [selectedDate, setSelectedDate] = useState(
-    params.get("date") && /^\d{4}-\d{2}-\d{2}$/.test(params.get("date") ?? "") ? (params.get("date") as string) : todayISO(),
-  );
+  const [entryId, setEntryId] = useState("");
+  const touchX = useRef<number | null>(null);
 
-  async function load() {
+  async function load(preferId?: string) {
     const supabase = createClient();
-    const [logRes, defRes, valueRes] = await Promise.all([
-      supabase.from("body_logs").select("*").order("logged_on", { ascending: false }),
-      supabase.from("custom_measurement_defs").select("*").order("name"),
-      supabase.from("custom_measurement_values").select("*"),
-    ]);
-    if (logRes.error || defRes.error || valueRes.error) {
-      toast(logRes.error?.message || defRes.error?.message || valueRes.error?.message || "تعذر التحميل", "err");
+    const { data, error } = await supabase.from("body_logs").select("*").order("logged_on", { ascending: false }).order("created_at", { ascending: false });
+    if (error) {
+      toast(error.message || "تعذر التحميل", "err");
       return;
     }
-    const nextLogs = (logRes.data ?? []) as BodyLog[];
+    const nextLogs = (data ?? []) as BodyLog[];
     setLogs(nextLogs);
-    setDefs((defRes.data ?? []) as CustomMeasurementDef[]);
-    setValues((valueRes.data ?? []) as CustomMeasurementValue[]);
+    setEntryId((current) => {
+      if (preferId && nextLogs.some((log) => log.id === preferId)) return preferId;
+      if (current && nextLogs.some((log) => log.id === current)) return current;
+      return nextLogs[0]?.id ?? "";
+    });
     if (!a && nextLogs[0]) setA(nextLogs[0].id);
     if (!b && nextLogs[1]) setB(nextLogs[1].id);
   }
@@ -78,6 +75,18 @@ function BodyInner() {
 
   const left = logs.find((log) => log.id === a);
   const right = logs.find((log) => log.id === b);
+  const entryIndex = Math.max(0, logs.findIndex((log) => log.id === entryId));
+  const entry = logs[entryIndex] ?? null;
+  const older = logs[entryIndex + 1] ?? null;
+  const newer = entryIndex > 0 ? logs[entryIndex - 1] : null;
+
+  function showOlder() {
+    if (older) setEntryId(older.id);
+  }
+
+  function showNewer() {
+    if (newer) setEntryId(newer.id);
+  }
 
   async function remove(id: string) {
     if (!confirm("حذف هذا التسجيل؟")) return;
@@ -90,62 +99,122 @@ function BodyInner() {
     }
   }
 
-  async function addDef(event: FormEvent) {
-    event.preventDefault();
-    const supabase = createClient();
-    const userId = await currentUserId();
-    const { error } = await supabase.from("custom_measurement_defs").insert({ user_id: userId, name: customName, unit: "cm" });
-    if (error) toast(error.message, "err");
-    else {
-      setCustomName("");
-      toast("أُضيف القياس");
-      void load();
-    }
-  }
-
-  async function removeDef(id: string) {
-    if (!confirm("حذف هذا القياس المخصص؟")) return;
-    const supabase = createClient();
-    const { error } = await supabase.from("custom_measurement_defs").delete().eq("id", id);
-    if (error) toast(error.message, "err");
-    else void load();
-  }
-
   if (!profile) return <p className="py-10 text-center text-muted">جارٍ التحميل...</p>;
   const wUnit = weightUnitLabel(profile.weight_unit);
   const lUnit = lengthUnitLabel(profile.length_unit);
 
+  const figureValues: Record<string, string> = {};
+  const figureDeltas: Record<string, string> = {};
+  if (entry) {
+    for (const field of FIGURE_FIELDS) {
+      const current = displayValue(entry[field.key], field.key, profile.weight_unit, profile.length_unit);
+      figureValues[field.key] = current == null ? "—" : `${formatNumber(current, 1)}`;
+      if (older) {
+        const previous = displayValue(older[field.key], field.key, profile.weight_unit, profile.length_unit);
+        const change = delta(current, previous);
+        if (change) figureDeltas[field.key] = `${change.absolute > 0 ? "+" : ""}${change.absolute}`;
+      }
+    }
+  }
+
+  const weightShown = entry ? displayValue(entry.weight_kg, "weight_kg", profile.weight_unit, profile.length_unit) : null;
+  const weightChange = entry && older
+    ? delta(
+        displayValue(entry.weight_kg, "weight_kg", profile.weight_unit, profile.length_unit),
+        displayValue(older.weight_kg, "weight_kg", profile.weight_unit, profile.length_unit),
+      )
+    : null;
+
   return (
     <div className="space-y-4">
-      <DateStrip value={selectedDate} onChange={setSelectedDate} title="قياسات الجسم" />
-      <p className="text-center text-sm text-muted">تُحفظ القيم بالمترية وتُعرض حسب وحدتك.</p>
-      <div className="flex justify-center">
-        <button className="btn btn-primary" onClick={() => { setEditing(null); setOpen(true); }}>تسجيل قياس</button>
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-extrabold">قياسات الجسم</h1>
+          <p className="text-sm text-muted">تُحفظ القيم بالمترية وتُعرض حسب وحدتك.</p>
+        </div>
+        <button
+          type="button"
+          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-teal text-white shadow-sm"
+          aria-label="تسجيل قياس"
+          onClick={() => { setEditing(null); setOpen(true); }}
+        >
+          <Plus size={24} />
+        </button>
       </div>
-      {logs.filter((log) => log.logged_on === selectedDate).length ? (
-        <p className="text-center text-sm text-muted">قياسات {formatArabicDate(selectedDate)} ظاهرة في السجل أدناه.</p>
-      ) : (
-        <p className="text-center text-sm text-muted">لا يوجد قياس في هذا اليوم. السجل الكامل ما زال ظاهراً.</p>
-      )}
 
-      <section className="grid gap-3 lg:grid-cols-2">
-        <div className="card p-4">
-          <h2 className="mb-2 font-bold">مواقع القياسات</h2>
-          <BodyDiagram active={spot} onSelect={(id) => {
-            setSpot(id);
-            const field = BODY_FIELDS.find((item) => item.key.includes(id) || (id === "chest" && item.key === "chest_cm"));
-            if (field) setMetric(field.key);
-          }} />
-        </div>
-        <div className="card p-4">
-          <div className="mb-2 flex items-center justify-between">
-            <h2 className="font-bold">تطور القياس</h2>
-            <select className="field w-auto" value={metric} onChange={(e) => setMetric(e.target.value as typeof metric)}>
-              {BODY_FIELDS.map((field) => <option key={field.key} value={field.key}>{field.label}</option>)}
-            </select>
+      <section
+        className="card p-3"
+        onTouchStart={(event) => {
+          touchX.current = event.changedTouches[0]?.clientX ?? null;
+        }}
+        onTouchEnd={(event) => {
+          const start = touchX.current;
+          const end = event.changedTouches[0]?.clientX;
+          touchX.current = null;
+          if (start == null || end == null) return;
+          const dx = end - start;
+          if (Math.abs(dx) < 40) return;
+          if (dx > 0) showOlder();
+          else showNewer();
+        }}
+      >
+        <div className="mb-2 flex items-center justify-between gap-2 px-1">
+          <button
+            type="button"
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-teal-soft text-teal-deep disabled:opacity-35"
+            aria-label="القياس الأقدم"
+            disabled={!older}
+            onClick={showOlder}
+          >
+            <ChevronRight size={22} />
+          </button>
+          <div className="text-center">
+            <div className="text-xs text-muted">{entry ? formatArabicDate(entry.logged_on) : "لا يوجد قياس بعد"}</div>
+            <div className="text-sm font-bold">
+              الوزن {weightShown == null ? "—" : `${formatNumber(weightShown, 1)} ${wUnit}`}
+              {weightChange ? (
+                <span className="mt-0.5 block text-xs font-semibold text-muted">
+                  <span dir="ltr">{weightChange.absolute > 0 ? "+" : ""}{weightChange.absolute} {wUnit}</span>
+                  {" "}عن القياس السابق
+                </span>
+              ) : null}
+            </div>
           </div>
-          {series.length ? <TrendChart data={series} xKey="date" yKey="value" /> : <EmptyState title="لا توجد قياسات لهذا المؤشر" />}
+          <button
+            type="button"
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-teal-soft text-teal-deep disabled:opacity-35"
+            aria-label="القياس الأحدث"
+            disabled={!newer}
+            onClick={showNewer}
+          >
+            <ChevronLeft size={22} />
+          </button>
         </div>
+        {entry ? (
+          <BodyDiagram
+            active={spot}
+            values={figureValues}
+            deltas={figureDeltas}
+            onSelect={(id) => {
+              setSpot(id);
+              const field = BODY_FIELDS.find((item) => item.key.includes(id) || (id === "chest" && item.key === "chest_cm"));
+              if (field) setMetric(field.key);
+            }}
+          />
+        ) : (
+          <EmptyState title="لا توجد قياسات محفوظة" hint="أضيفي أول قياس من زر الإضافة." />
+        )}
+        {entry?.notes ? <p className="mt-2 px-2 text-center text-sm text-muted">{entry.notes}</p> : null}
+      </section>
+
+      <section className="card p-4">
+        <div className="mb-2 flex items-center justify-between">
+          <h2 className="font-bold">تطور القياس</h2>
+          <select className="field w-auto" value={metric} onChange={(e) => setMetric(e.target.value as typeof metric)}>
+            {BODY_FIELDS.map((field) => <option key={field.key} value={field.key}>{field.label}</option>)}
+          </select>
+        </div>
+        {series.length ? <TrendChart data={series} xKey="date" yKey="value" /> : <EmptyState title="لا توجد قياسات لهذا المؤشر" />}
       </section>
 
       <section className="grid gap-3 sm:grid-cols-3">
@@ -191,37 +260,12 @@ function BodyInner() {
                     </tr>
                   );
                 })}
-                {defs.map((def) => {
-                  const leftVal = values.find((item) => item.body_log_id === left.id && item.def_id === def.id)?.value ?? null;
-                  const rightVal = values.find((item) => item.body_log_id === right.id && item.def_id === def.id)?.value ?? null;
-                  return (
-                    <tr key={def.id} className="border-t border-line">
-                      <td className="py-2">{def.name}</td>
-                      <td className="text-center">{leftVal == null ? "—" : formatNumber(n(leftVal), 1)}</td>
-                      <td className="text-center">{rightVal == null ? "—" : formatNumber(n(rightVal), 1)}</td>
-                      <td className="text-center">{formatDelta(delta(rightVal == null ? null : n(rightVal), leftVal == null ? null : n(leftVal)))}</td>
-                    </tr>
-                  );
-                })}
               </tbody>
             </table>
           </div>
         ) : (
           <p className="mt-3 text-sm text-muted">اختر تسجيلين للمقارنة.</p>
         )}
-      </section>
-
-      <section className="card p-4">
-        <h2 className="font-bold">قياسات إضافية</h2>
-        <form onSubmit={addDef} className="mt-3 flex gap-2">
-          <input className="field" placeholder="مثل: العنق" value={customName} onChange={(e) => setCustomName(e.target.value)} required />
-          <button className="btn btn-ghost">إضافة</button>
-        </form>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {defs.map((def) => (
-            <button key={def.id} className="btn btn-ghost" onClick={() => void removeDef(def.id)}>{def.name} · حذف</button>
-          ))}
-        </div>
       </section>
 
       <section className="space-y-2">
@@ -235,7 +279,7 @@ function BodyInner() {
               </div>
             </div>
             <div className="flex gap-2">
-              <button className="btn btn-ghost" onClick={() => { setEditing(log); setOpen(true); }}>تعديل</button>
+              <button className="btn btn-ghost" onClick={() => { setEditing(log); setEntryId(log.id); setOpen(true); }}>تعديل</button>
               <button className="btn btn-danger" onClick={() => void remove(log.id)}>حذف</button>
             </div>
           </article>
@@ -248,10 +292,8 @@ function BodyInner() {
           open={open}
           log={editing}
           initialDate={params.get("date")}
-          defs={defs}
-          values={values}
           onClose={() => setOpen(false)}
-          onSaved={() => { setOpen(false); void load(); }}
+          onSaved={(id) => { setOpen(false); void load(id); }}
         />
       ) : null}
     </div>
@@ -311,38 +353,23 @@ function initialBodyFields(log: BodyLog | null, profile: NonNullable<ReturnType<
   return next;
 }
 
-function initialCustomFields(log: BodyLog | null, defs: CustomMeasurementDef[], values: CustomMeasurementValue[]) {
-  const customNext: Record<string, string> = {};
-  if (!log) return customNext;
-  for (const def of defs) {
-    const found = values.find((item) => item.body_log_id === log.id && item.def_id === def.id);
-    customNext[def.id] = found ? String(found.value) : "";
-  }
-  return customNext;
-}
-
 function LogForm({
   open,
   log,
   initialDate,
-  defs,
-  values,
   onClose,
   onSaved,
 }: {
   open: boolean;
   log: BodyLog | null;
   initialDate: string | null;
-  defs: CustomMeasurementDef[];
-  values: CustomMeasurementValue[];
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: (id: string) => void;
 }) {
   const { profile, toast } = useApp();
   const [date, setDate] = useState(log?.logged_on ?? (initialDate && /^\d{4}-\d{2}-\d{2}$/.test(initialDate) ? initialDate : todayISO()));
   const [notes, setNotes] = useState(log?.notes ?? "");
   const [fields, setFields] = useState<Record<string, string>>(() => (profile ? initialBodyFields(log, profile) : {}));
-  const [custom, setCustom] = useState<Record<string, string>>(() => initialCustomFields(log, defs, values));
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -368,20 +395,8 @@ function LogForm({
       toast(result.error?.message || "تعذر الحفظ", "err");
       return;
     }
-    const logId = result.data.id as string;
-    const rows = defs
-      .filter((def) => custom[def.id])
-      .map((def) => ({ body_log_id: logId, def_id: def.id, user_id: userId, value: Number(custom[def.id]) }));
-    if (log) await supabase.from("custom_measurement_values").delete().eq("body_log_id", logId);
-    if (rows.length) {
-      const { error } = await supabase.from("custom_measurement_values").insert(rows);
-      if (error) {
-        toast(error.message, "err");
-        return;
-      }
-    }
     toast("حُفظ القياس");
-    onSaved();
+    onSaved(result.data.id as string);
   }
 
   if (!profile) return null;
@@ -393,11 +408,6 @@ function LogForm({
           <label key={field.key} className="text-sm">
             {field.label} ({field.kind === "weight" ? weightUnitLabel(profile.weight_unit) : lengthUnitLabel(profile.length_unit)})
             <input className="field mt-1" type="number" step="0.1" value={fields[field.key] ?? ""} onChange={(e) => setFields((prev) => ({ ...prev, [field.key]: e.target.value }))} />
-          </label>
-        ))}
-        {defs.map((def) => (
-          <label key={def.id} className="text-sm">{def.name}
-            <input className="field mt-1" type="number" step="0.1" value={custom[def.id] ?? ""} onChange={(e) => setCustom((prev) => ({ ...prev, [def.id]: e.target.value }))} />
           </label>
         ))}
         <label className="text-sm sm:col-span-2">ملاحظات<textarea className="field mt-1" value={notes} onChange={(e) => setNotes(e.target.value)} /></label>
