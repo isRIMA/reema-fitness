@@ -269,17 +269,25 @@ function BodyInner() {
         )}
       </section>
 
-      <section className="mx-auto flex aspect-square w-full max-w-[280px] flex-col items-center justify-center rounded-[36px] bg-white p-5 shadow-[var(--shadow)]">
-        <div className="flex h-full w-full flex-col items-center justify-center rounded-[28px] border-[10px] border-[#d9e3e6] bg-[#f7fbfb]">
-          <div className="rounded-2xl bg-[#1e2a32] px-6 py-3 text-center">
-            <div className="text-4xl font-extrabold text-lime" dir="ltr">
-              {weightShown == null ? "—" : formatNumber(weightShown, 1)}
-            </div>
-            <div className="text-xs text-white/80">{profile.weight_unit === "kg" ? "كجم" : wUnit}</div>
+      <section className="mx-auto flex w-full max-w-[280px] flex-col items-center rounded-[36px] bg-white px-4 pb-4 pt-3 shadow-[var(--shadow)]">
+        <div className="relative w-full">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/body/scale.png" alt="" className="h-auto w-full" />
+          <div
+            className="absolute flex items-center justify-center overflow-hidden rounded-[10px]"
+            style={{ left: "32.58%", top: "11.69%", width: "34.47%", height: "13.91%", background: "#d6e7e9" }}
+          >
+            <span
+              className="px-1 text-center leading-none text-[#2c3438]"
+              dir="ltr"
+              style={{ fontFamily: '"DSEG7 Classic", sans-serif', fontSize: "clamp(11px, 4.4vw, 18px)" }}
+            >
+              {weightShown == null ? "—" : `${formatNumber(weightShown, 1)} ${profile.weight_unit === "kg" ? "kg" : wUnit}`}
+            </span>
           </div>
-          <div className="mt-3 text-sm font-bold text-muted">
-            {weightChange ? `${weightChange.absolute > 0 ? "+" : ""}${weightChange.absolute} ${wUnit}` : "لا يوجد وزن سابق"}
-          </div>
+        </div>
+        <div className="mt-2 text-sm font-bold text-muted">
+          {weightChange ? `${weightChange.absolute > 0 ? "+" : ""}${weightChange.absolute} ${wUnit}` : "لا يوجد وزن سابق"}
         </div>
       </section>
 
