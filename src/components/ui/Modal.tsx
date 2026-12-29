@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { X } from "lucide-react";
 
 export function Modal({
   open,
@@ -36,8 +37,13 @@ export function Modal({
       >
         <div className="mb-4 flex items-center justify-between gap-3">
           <h2 className="text-lg font-bold">{title}</h2>
-          <button className="btn btn-ghost px-3 py-1 text-sm" onClick={onClose} type="button">
-            إغلاق
+          <button
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-teal-soft text-teal-deep"
+            onClick={onClose}
+            type="button"
+            aria-label="إغلاق"
+          >
+            <X size={18} />
           </button>
         </div>
         {children}

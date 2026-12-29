@@ -28,6 +28,7 @@ const LABELS: Record<string, string> = {
   workout_sets: "المجموعات",
   day_notes: "ملاحظات الأيام",
   cardio_logs: "سجل الكارديو",
+  cardio_rounds: "جولات السير",
   daily_steps: "الخطوات اليومية",
 };
 

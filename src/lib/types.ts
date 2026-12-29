@@ -36,6 +36,7 @@ export type Profile = {
 };
 
 export type CardioType =
+  | "treadmill_intervals"
   | "walking"
   | "brisk_walking"
   | "running"
@@ -56,6 +57,19 @@ export type CardioLog = {
   calories_burned: number | null;
   incline_or_speed: string | null;
   notes: string | null;
+};
+
+export type CardioRoundKind = "fast" | "slow";
+
+export type CardioRound = {
+  id: string;
+  user_id: string;
+  cardio_log_id: string;
+  sort_order: number;
+  kind: CardioRoundKind;
+  duration_minutes: number;
+  speed_kmh: number;
+  incline: string | null;
 };
 
 export type DailySteps = {

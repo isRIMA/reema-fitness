@@ -20,6 +20,7 @@ export const profileTargetsSchema = z.object({
 
 export const cardioLogSchema = z.object({
   cardio_type: z.enum([
+    "treadmill_intervals",
     "walking",
     "brisk_walking",
     "running",

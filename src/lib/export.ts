@@ -22,6 +22,7 @@ export const EXPORT_TABLES = [
   "workout_sets",
   "day_notes",
   "cardio_logs",
+  "cardio_rounds",
   "daily_steps",
 ] as const;
 

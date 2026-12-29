@@ -7,6 +7,7 @@ import { analyzeBodyComposition, delta } from "../../src/lib/calc/compare";
 import { parseInbodyText } from "../../src/lib/ocr";
 import { displayToKg, kgToDisplay } from "../../src/lib/units";
 import { cardioTitle, stepsGoal, stepsPercent } from "../../src/lib/cardio";
+import { generateIntervalRounds, parseDurationMinutes, roundsSummary, roundsTotals } from "../../src/lib/cardio-rounds";
 import { cardioLogSchema, dailyStepsSchema } from "../../src/lib/validations";
 
 describe("nutrition scaling", () => {
@@ -186,5 +187,29 @@ describe("cardio and steps", () => {
     expect(cardioLogSchema.safeParse({ cardio_type: "other", duration_minutes: 20 }).success).toBe(false);
     expect(dailyStepsSchema.safeParse({ steps: 3695 }).success).toBe(true);
     expect(dailyStepsSchema.safeParse({ steps: -1 }).success).toBe(false);
+  });
+
+  it("builds treadmill interval totals and a rounds summary", () => {
+    expect(parseDurationMinutes("1:30")).toBe(1.5);
+    expect(parseDurationMinutes("1.5")).toBe(1.5);
+    const rounds = generateIntervalRounds({
+      fastMinutes: 1,
+      fastSpeed: 6.5,
+      slowMinutes: 2,
+      slowSpeed: 4.5,
+      count: 4,
+    });
+    expect(rounds).toHaveLength(8);
+    const totals = roundsTotals(rounds.map((round) => ({
+      duration_minutes: Number(round.duration_minutes),
+      speed_kmh: Number(round.speed_kmh),
+    })));
+    expect(totals.duration_minutes).toBe(12);
+    expect(totals.distance_km).toBe(1.03);
+    expect(roundsSummary(rounds.map((round) => ({
+      kind: round.kind,
+      duration_minutes: Number(round.duration_minutes),
+      speed_kmh: Number(round.speed_kmh),
+    })))).toBe("8 جولات: سريع 1د @6.5 / بطيء 2د @4.5");
   });
 });

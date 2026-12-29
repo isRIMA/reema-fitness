@@ -1,6 +1,7 @@
 import type { CardioLog, CardioType } from "@/lib/types";
 
 export const CARDIO_TYPES: { id: CardioType; label: string }[] = [
+  { id: "treadmill_intervals", label: "جولات سير" },
   { id: "walking", label: "مشي" },
   { id: "brisk_walking", label: "مشي سريع" },
   { id: "running", label: "جري" },

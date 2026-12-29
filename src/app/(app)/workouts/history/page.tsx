@@ -8,12 +8,14 @@ import { TrendChart } from "@/components/charts/TrendChart";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Modal } from "@/components/ui/Modal";
 import { CardioForm, draftFromLog } from "@/components/cardio/CardioForm";
+import { draftsFromRounds, replaceCardioRounds, roundsSummary } from "@/lib/cardio-rounds";
+import { currentUserId } from "@/lib/db";
 import { n } from "@/lib/db";
 import { cardioTitle } from "@/lib/cardio";
 import { errorMessage } from "@/lib/errors";
 import { addDaysISO, endOfWeek, formatArabicDate, formatNumber, formatShortDate, startOfWeek, todayISO } from "@/lib/format";
 import { epley1Rm, setVolume } from "@/lib/calc/progression";
-import type { CardioLog, Exercise, WorkoutSession, WorkoutSessionExercise, WorkoutSet } from "@/lib/types";
+import type { CardioLog, CardioRound, Exercise, WorkoutSession, WorkoutSessionExercise, WorkoutSet } from "@/lib/types";
 
 export default function HistoryPage() {
   const { profile, toast } = useApp();
@@ -22,6 +24,7 @@ export default function HistoryPage() {
   const [sets, setSets] = useState<WorkoutSet[]>([]);
   const [library, setLibrary] = useState<Exercise[]>([]);
   const [cardio, setCardio] = useState<CardioLog[]>([]);
+  const [rounds, setRounds] = useState<CardioRound[]>([]);
   const [selected, setSelected] = useState("");
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<CardioLog | null>(null);
@@ -31,14 +34,15 @@ export default function HistoryPage() {
     if (!profile) return;
     const supabase = createClient();
     async function load() {
-      const [sessionRes, exRes, setRes, libRes, cardioRes] = await Promise.all([
+      const [sessionRes, exRes, setRes, libRes, cardioRes, roundRes] = await Promise.all([
         supabase.from("workout_sessions").select("*").eq("status", "completed").order("session_date", { ascending: false }),
         supabase.from("workout_session_exercises").select("*"),
         supabase.from("workout_sets").select("*").eq("is_done", true),
         supabase.from("exercises").select("*").order("name"),
         supabase.from("cardio_logs").select("*").order("logged_on", { ascending: false }),
+        supabase.from("cardio_rounds").select("*").order("sort_order"),
       ]);
-      if (sessionRes.error || exRes.error || setRes.error || libRes.error || cardioRes.error) {
+      if (sessionRes.error || exRes.error || setRes.error || libRes.error || cardioRes.error || roundRes.error) {
         toast("تعذر تحميل السجل", "err");
         return;
       }
@@ -46,6 +50,7 @@ export default function HistoryPage() {
       setExercises((exRes.data ?? []) as WorkoutSessionExercise[]);
       setSets((setRes.data ?? []) as WorkoutSet[]);
       setCardio((cardioRes.data ?? []) as CardioLog[]);
+      setRounds((roundRes.data ?? []) as CardioRound[]);
       const libs = (libRes.data ?? []) as Exercise[];
       setLibrary(libs);
       if (libs[0]) setSelected(libs[0].id);
@@ -128,6 +133,9 @@ export default function HistoryPage() {
             {formatArabicDate(item.logged_on)} · {formatNumber(n(item.duration_minutes), 1)} دقيقة
             {item.distance_km != null ? ` · ${formatNumber(n(item.distance_km), 2)} كم` : ""}
           </div>
+          {roundsSummary(rounds.filter((round) => round.cardio_log_id === item.id)) ? (
+            <p className="mt-1 text-sm">{roundsSummary(rounds.filter((round) => round.cardio_log_id === item.id))}</p>
+          ) : null}
           {item.notes ? <p className="mt-1 text-sm">{item.notes}</p> : null}
           <div className="mt-2 flex gap-2">
             <button type="button" className="btn btn-ghost px-3 py-1 text-sm" onClick={() => setEditing(item)}>تعديل</button>
@@ -142,6 +150,7 @@ export default function HistoryPage() {
                   else {
                     toast("حُذف الكارديو");
                     setCardio((prev) => prev.filter((row) => row.id !== item.id));
+                    setRounds((prev) => prev.filter((row) => row.cardio_log_id !== item.id));
                   }
                 });
               }}
@@ -156,17 +165,33 @@ export default function HistoryPage() {
         {editing ? (
           <CardioForm
             key={editing.id}
-            initial={draftFromLog(editing)}
+            initial={draftFromLog(editing, draftsFromRounds(rounds.filter((round) => round.cardio_log_id === editing.id)))}
             saving={saving}
             submitLabel="حفظ التعديل"
             onSubmit={async (payload) => {
               setSaving(true);
               try {
                 const supabase = createClient();
-                const { error } = await supabase.from("cardio_logs").update(payload).eq("id", editing.id);
+                const userId = await currentUserId();
+                const { rounds: nextRounds, ...logPayload } = payload;
+                const { error } = await supabase.from("cardio_logs").update(logPayload).eq("id", editing.id);
                 if (error) throw error;
+                await replaceCardioRounds(supabase, userId, editing.id, nextRounds);
                 toast("عُدّل الكارديو");
-                setCardio((prev) => prev.map((row) => (row.id === editing.id ? { ...row, ...payload } : row)));
+                setCardio((prev) => prev.map((row) => (row.id === editing.id ? { ...row, ...logPayload } : row)));
+                setRounds((prev) => [
+                  ...prev.filter((row) => row.cardio_log_id !== editing.id),
+                  ...nextRounds.map((round, index) => ({
+                    id: `${editing.id}-${index}`,
+                    user_id: userId,
+                    cardio_log_id: editing.id,
+                    sort_order: index,
+                    kind: round.kind,
+                    duration_minutes: round.duration_minutes,
+                    speed_kmh: round.speed_kmh,
+                    incline: round.incline,
+                  })),
+                ]);
                 setEditing(null);
               } catch (err) {
                 toast(errorMessage(err, "تعذر حفظ الكارديو"), "err");

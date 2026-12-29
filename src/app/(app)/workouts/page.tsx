@@ -8,13 +8,14 @@ import { useApp } from "@/components/providers/AppProviders";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { DateStrip } from "@/components/ui/DateStrip";
 import { Modal } from "@/components/ui/Modal";
-import { CardioForm, draftFromLog, emptyCardioDraft } from "@/components/cardio/CardioForm";
+import { CardioForm, draftFromLog, emptyCardioDraft, type CardioDraft, type CardioSavePayload } from "@/components/cardio/CardioForm";
+import { draftsFromRounds, replaceCardioRounds, roundsSummary } from "@/lib/cardio-rounds";
 import { currentUserId, n } from "@/lib/db";
 import { cardioTitle } from "@/lib/cardio";
 import { errorMessage } from "@/lib/errors";
 import { formatNumber, todayISO } from "@/lib/format";
 import { applyReemaPlan, REEMA_PLAN_NAME } from "@/lib/reema-plan";
-import type { CardioLog, WorkoutPlan, WorkoutPlanDay, WorkoutPlanExercise, WorkoutSession } from "@/lib/types";
+import type { CardioLog, CardioRound, WorkoutPlan, WorkoutPlanDay, WorkoutPlanExercise, WorkoutSession } from "@/lib/types";
 
 function dayTitle(day: WorkoutPlanDay) {
   return day.short_label || day.name;
@@ -29,13 +30,15 @@ function WorkoutsInner() {
   const [exercises, setExercises] = useState<WorkoutPlanExercise[]>([]);
   const [sessions, setSessions] = useState<WorkoutSession[]>([]);
   const [cardio, setCardio] = useState<CardioLog[]>([]);
+  const [rounds, setRounds] = useState<CardioRound[]>([]);
+  const [draft, setDraft] = useState<CardioDraft>(emptyCardioDraft());
   const [applying, setApplying] = useState(false);
   const [saving, setSaving] = useState(false);
   const [selectedDate, setSelectedDate] = useState(
     requestedDate && /^\d{4}-\d{2}-\d{2}$/.test(requestedDate) ? requestedDate : todayISO(),
   );
   const [chooseOpen, setChooseOpen] = useState(params.get("choose") === "1");
-  const [cardioOpen, setCardioOpen] = useState(params.get("cardio") === "1");
+  const [cardioOpen, setCardioOpen] = useState(false);
   const [editing, setEditing] = useState<CardioLog | null>(null);
 
   async function load() {
@@ -51,11 +54,51 @@ function WorkoutsInner() {
       toast(planRes.error?.message || dayRes.error?.message || cardioRes.error?.message || "تعذر تحميل التمارين", "err");
       return;
     }
+    const dayCardio = (cardioRes.data ?? []) as CardioLog[];
+    const ids = dayCardio.map((item) => item.id);
+    const roundRes = ids.length
+      ? await supabase.from("cardio_rounds").select("*").in("cardio_log_id", ids).order("sort_order")
+      : { data: [], error: null };
+    if (roundRes.error) {
+      toast(roundRes.error.message || "تعذر تحميل الجولات", "err");
+      return;
+    }
+    setRounds((roundRes.data ?? []) as CardioRound[]);
     setPlans((planRes.data ?? []) as WorkoutPlan[]);
     setDays((dayRes.data ?? []) as WorkoutPlanDay[]);
     setExercises((exRes.data ?? []) as WorkoutPlanExercise[]);
     setSessions((sessionRes.data ?? []) as WorkoutSession[]);
-    setCardio((cardioRes.data ?? []) as CardioLog[]);
+    setCardio(dayCardio);
+  }
+
+  async function openNewCardio() {
+    const supabase = createClient();
+    const { data: last } = await supabase
+      .from("cardio_logs")
+      .select("*")
+      .eq("cardio_type", "treadmill_intervals")
+      .order("logged_on", { ascending: false })
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (last) {
+      const { data: lastRounds } = await supabase.from("cardio_rounds").select("*").eq("cardio_log_id", last.id).order("sort_order");
+      setDraft({
+        ...draftFromLog(last as CardioLog, draftsFromRounds((lastRounds ?? []) as CardioRound[])),
+        calories_burned: "",
+        notes: "",
+      });
+    } else {
+      setDraft(emptyCardioDraft());
+    }
+    setEditing(null);
+    setCardioOpen(true);
+  }
+
+  function openEditCardio(item: CardioLog) {
+    setEditing(item);
+    setDraft(draftFromLog(item, draftsFromRounds(rounds.filter((round) => round.cardio_log_id === item.id))));
+    setCardioOpen(true);
   }
 
   useEffect(() => {
@@ -92,32 +135,28 @@ function WorkoutsInner() {
     }
   }
 
-  async function saveCardio(payload: {
-    cardio_type: CardioLog["cardio_type"];
-    custom_name: string | null;
-    duration_minutes: number;
-    distance_km: number | null;
-    calories_burned: number | null;
-    incline_or_speed: string | null;
-    notes: string | null;
-  }) {
+  async function saveCardio(payload: CardioSavePayload) {
     setSaving(true);
     try {
       const supabase = createClient();
       const userId = await currentUserId();
+      const { rounds: nextRounds, ...logPayload } = payload;
+      let logId = editing?.id ?? "";
       if (editing) {
-        const { error } = await supabase.from("cardio_logs").update(payload).eq("id", editing.id);
+        const { error } = await supabase.from("cardio_logs").update(logPayload).eq("id", editing.id);
         if (error) throw error;
         toast("عُدّل الكارديو");
       } else {
-        const { error } = await supabase.from("cardio_logs").insert({
-          ...payload,
+        const { data, error } = await supabase.from("cardio_logs").insert({
+          ...logPayload,
           user_id: userId,
           logged_on: selectedDate,
-        });
-        if (error) throw error;
+        }).select("id").single();
+        if (error || !data) throw error ?? new Error("تعذر حفظ الكارديو");
+        logId = data.id as string;
         toast("حُفظ الكارديو");
       }
+      await replaceCardioRounds(supabase, userId, logId, nextRounds);
       setCardioOpen(false);
       setEditing(null);
       await load();
@@ -160,8 +199,7 @@ function WorkoutsInner() {
           type="button"
           className="min-h-24 rounded-[28px] bg-lime p-4 text-right text-[#1e2a32]"
           onClick={() => {
-            setEditing(null);
-            setCardioOpen(true);
+            void openNewCardio();
           }}
         >
           <div className="text-sm">بعد المقاومة أو وحدها</div>
@@ -235,8 +273,7 @@ function WorkoutsInner() {
             type="button"
             className="btn btn-lime px-3 py-1 text-sm"
             onClick={() => {
-              setEditing(null);
-              setCardioOpen(true);
+              void openNewCardio();
             }}
           >
             إضافة كارديو
@@ -255,15 +292,15 @@ function WorkoutsInner() {
                   {item.calories_burned != null ? ` · ${formatNumber(n(item.calories_burned))} سعرة` : ""}
                   {item.incline_or_speed ? ` · ${item.incline_or_speed}` : ""}
                 </div>
+                {roundsSummary(rounds.filter((round) => round.cardio_log_id === item.id)) ? (
+                  <div className="mt-1 text-sm">{roundsSummary(rounds.filter((round) => round.cardio_log_id === item.id))}</div>
+                ) : null}
                 {item.notes ? <div className="mt-1 text-sm">{item.notes}</div> : null}
                 <div className="mt-2 flex gap-2">
                   <button
                     type="button"
                     className="btn btn-ghost px-3 py-1 text-sm"
-                    onClick={() => {
-                      setEditing(item);
-                      setCardioOpen(true);
-                    }}
+                    onClick={() => openEditCardio(item)}
                   >
                     تعديل
                   </button>
@@ -292,8 +329,7 @@ function WorkoutsInner() {
             className="btn btn-lime w-full"
             onClick={() => {
               setChooseOpen(false);
-              setEditing(null);
-              setCardioOpen(true);
+              void openNewCardio();
             }}
           >
             تمرين كارديو
@@ -310,8 +346,8 @@ function WorkoutsInner() {
         }}
       >
         <CardioForm
-          key={editing?.id ?? "new"}
-          initial={editing ? draftFromLog(editing) : emptyCardioDraft()}
+          key={`${editing?.id ?? "new"}-${draft.rounds.length}-${draft.cardio_type}`}
+          initial={draft}
           saving={saving}
           submitLabel={editing ? "حفظ التعديل" : "حفظ الكارديو"}
           onSubmit={saveCardio}

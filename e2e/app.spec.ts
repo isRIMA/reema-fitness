@@ -100,6 +100,19 @@ test("full fitness tracker flow against local supabase without login", async ({ 
   await expect(page.getByText("مشي", { exact: true })).toBeVisible();
   await expect(page.getByText("20.0 دقيقة")).toBeVisible();
 
+  await page.getByRole("button", { name: "إضافة كارديو" }).click();
+  await page.getByLabel("نوع الكارديو").selectOption("treadmill_intervals");
+  await page.getByLabel("سريعة · دقائق").fill("1");
+  await page.getByLabel("سريعة · كم/س").fill("6.5");
+  await page.getByLabel("بطيئة · دقائق").fill("2");
+  await page.getByLabel("بطيئة · كم/س").fill("4.5");
+  await page.getByLabel("عدد التكرارات").fill("4");
+  await page.getByRole("button", { name: "إنشاء الجولات" }).click();
+  await expect(page.getByText("المدة الإجمالية: 12 دقيقة")).toBeVisible();
+  await page.getByRole("button", { name: "حفظ الكارديو" }).click();
+  await expect(page.getByText("جولات سير")).toBeVisible();
+  await expect(page.getByText("8 جولات: سريع 1د @6.5 / بطيء 2د @4.5")).toBeVisible();
+
   await page.goto("/dashboard");
   await page.getByRole("button", { name: /خطوات/ }).click();
   await page.getByLabel("عدد الخطوات").fill("3695");

@@ -10,7 +10,8 @@ import { currentUserId, n } from "@/lib/db";
 import { formatArabicDate, formatNumber, monthLabel, parseISODate, toISODate, todayISO } from "@/lib/format";
 import { adherencePercent, sumNutrients } from "@/lib/calc/nutrition";
 import { cardioTitle } from "@/lib/cardio";
-import { MEAL_LABELS, type BodyLog, type CardioLog, type DailySteps, type MealEntry, type WorkoutSession } from "@/lib/types";
+import { roundsSummary } from "@/lib/cardio-rounds";
+import { MEAL_LABELS, type BodyLog, type CardioLog, type CardioRound, type DailySteps, type MealEntry, type WorkoutSession } from "@/lib/types";
 
 export default function CalendarPage() {
   const { profile, toast } = useApp();
@@ -21,6 +22,7 @@ export default function CalendarPage() {
   const [logs, setLogs] = useState<BodyLog[]>([]);
   const [sessions, setSessions] = useState<WorkoutSession[]>([]);
   const [cardio, setCardio] = useState<CardioLog[]>([]);
+  const [rounds, setRounds] = useState<CardioRound[]>([]);
   const [steps, setSteps] = useState<DailySteps[]>([]);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [selected, setSelected] = useState<string | null>(null);
@@ -47,6 +49,17 @@ export default function CalendarPage() {
     setLogs((logRes.data ?? []) as BodyLog[]);
     setSessions((sessionRes.data ?? []) as WorkoutSession[]);
     setCardio((cardioRes.data ?? []) as CardioLog[]);
+    const cardioIds = ((cardioRes.data ?? []) as CardioLog[]).map((item) => item.id);
+    if (cardioIds.length) {
+      const roundRes = await supabase.from("cardio_rounds").select("*").in("cardio_log_id", cardioIds).order("sort_order");
+      if (roundRes.error) {
+        toast("تعذر تحميل التقويم", "err");
+        return;
+      }
+      setRounds((roundRes.data ?? []) as CardioRound[]);
+    } else {
+      setRounds([]);
+    }
     setSteps((stepsRes.data ?? []) as DailySteps[]);
     const map: Record<string, string> = {};
     for (const row of noteRes.data ?? []) map[row.note_date] = row.notes;
@@ -153,7 +166,12 @@ export default function CalendarPage() {
             <p className="text-sm">الخطوات: {steps.find((row) => row.step_date === selected) ? formatNumber(n(steps.find((row) => row.step_date === selected)!.steps)) : "غير مسجّلة"}</p>
             <ul className="space-y-1 text-sm">
               {cardio.filter((item) => item.logged_on === selected).map((item) => (
-                <li key={item.id}>{cardioTitle(item)} · {formatNumber(n(item.duration_minutes), 1)} دقيقة</li>
+                <li key={item.id}>
+                  {cardioTitle(item)} · {formatNumber(n(item.duration_minutes), 1)} دقيقة
+                  {roundsSummary(rounds.filter((round) => round.cardio_log_id === item.id))
+                    ? ` · ${roundsSummary(rounds.filter((round) => round.cardio_log_id === item.id))}`
+                    : ""}
+                </li>
               ))}
             </ul>
             <ul className="space-y-1 text-sm">
