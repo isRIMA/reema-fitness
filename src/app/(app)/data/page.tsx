@@ -67,12 +67,12 @@ export default function DataPage() {
   }
 
   async function importJson(file: File) {
-    if (!confirm("الاستيراد سيستبدل بياناتك الحالية في هذا الحساب. هل تريد المتابعة؟")) return;
+    if (!confirm("الاستيراد سيستبدل بياناتك الحالية. هل تريد المتابعة؟")) return;
     setBusy(true);
     try {
       const payload = validateBackup(JSON.parse(await file.text()));
       const supabase = createClient();
-      const userId = await currentUserId(supabase);
+      const userId = await currentUserId();
       await restoreBackup(supabase, userId, payload);
       toast("اكتمل الاستيراد");
     } catch (err) {
@@ -85,7 +85,7 @@ export default function DataPage() {
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">البيانات والنسخ الاحتياطي</h1>
-      <p className="text-sm text-muted">كل التصدير يخص حسابك فقط. ملفات InBody الخاصة لا تُضمَّن داخل JSON، وتبقى في التخزين.</p>
+      <p className="text-sm text-muted">كل التصدير يخص بياناتك. ملفات InBody الخاصة لا تُضمَّن داخل JSON، وتبقى في التخزين.</p>
       <button className="btn btn-primary" disabled={busy} onClick={() => void exportJson()}>تنزيل نسخة JSON كاملة</button>
       <label className="btn btn-ghost inline-flex cursor-pointer">
         استيراد نسخة JSON

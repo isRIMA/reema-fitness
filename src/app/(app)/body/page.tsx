@@ -89,7 +89,7 @@ function BodyInner() {
   async function addDef(event: FormEvent) {
     event.preventDefault();
     const supabase = createClient();
-    const userId = await currentUserId(supabase);
+    const userId = await currentUserId();
     const { error } = await supabase.from("custom_measurement_defs").insert({ user_id: userId, name: customName, unit: "cm" });
     if (error) toast(error.message, "err");
     else {
@@ -341,7 +341,7 @@ function LogForm({
     event.preventDefault();
     if (!profile) return;
     const supabase = createClient();
-    const userId = await currentUserId(supabase);
+    const userId = await currentUserId();
     const payload: Record<string, unknown> = {
       user_id: userId,
       logged_on: date,

@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { ownerId } from "@/lib/owner";
 import type { Profile, ThemePref } from "@/lib/types";
 import { errorMessage } from "@/lib/errors";
 
@@ -41,22 +42,20 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
 
   const refreshProfile = useCallback(async () => {
     const supabase = createClient();
-    const { data: auth } = await supabase.auth.getUser();
-    if (!auth.user) {
-      setProfile(null);
-      setLoading(false);
-      return;
-    }
-    const { data, error } = await supabase.from("profiles").select("*").eq("id", auth.user.id).maybeSingle();
+    const id = ownerId();
+    const { data, error } = await supabase.from("profiles").select("*").eq("id", id).maybeSingle();
     if (error) {
       toast(errorMessage(error, "تعذر تحميل الملف الشخصي"), "err");
     }
     if (!data) {
       const insert = await supabase
         .from("profiles")
-        .insert({ id: auth.user.id, display_name: auth.user.email?.split("@")[0] ?? "مستخدم" })
+        .insert({ id, display_name: "ريما" })
         .select("*")
         .single();
+      if (insert.error) {
+        toast(errorMessage(insert.error, "تعذر إنشاء الملف الشخصي. شغّلي ملف الترحيل الجديد في Supabase."), "err");
+      }
       if (insert.data) {
         setProfile(insert.data as Profile);
         setTheme((insert.data as Profile).theme);

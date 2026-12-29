@@ -226,7 +226,7 @@ function ReportForm({
     setBusy(true);
     try {
       const supabase = createClient();
-      const userId = await currentUserId(supabase);
+      const userId = await currentUserId();
       let filePath = report?.file_path ?? null;
       let fileName = report?.file_name ?? null;
       let fileMime = report?.file_mime ?? null;

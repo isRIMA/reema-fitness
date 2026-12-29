@@ -75,7 +75,7 @@ export async function startWorkoutSession(
   planExercises: WorkoutPlanExercise[],
   library: Exercise[],
 ): Promise<string> {
-  const userId = await currentUserId(supabase);
+  const userId = await currentUserId();
   const open = await supabase
     .from("workout_sessions")
     .select("id")

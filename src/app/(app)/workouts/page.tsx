@@ -64,7 +64,7 @@ export default function WorkoutsPage() {
     setApplying(true);
     try {
       const supabase = createClient();
-      const userId = await currentUserId(supabase);
+      const userId = await currentUserId();
       await applyReemaPlan(supabase, userId);
       toast("أُضيفت خطة ريما. اختاري الحصة التي ستتمرنينها اليوم.");
       await load();

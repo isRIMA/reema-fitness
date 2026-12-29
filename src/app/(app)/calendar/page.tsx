@@ -73,7 +73,7 @@ export default function CalendarPage() {
   async function saveNote() {
     if (!selected) return;
     const supabase = createClient();
-    const userId = await currentUserId(supabase);
+    const userId = await currentUserId();
     const { error } = await supabase.from("day_notes").upsert({ user_id: userId, note_date: selected, notes: noteDraft }, { onConflict: "user_id,note_date" });
     if (error) toast(error.message, "err");
     else {

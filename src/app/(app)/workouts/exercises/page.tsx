@@ -54,7 +54,7 @@ export default function ExercisesPage() {
     event.preventDefault();
     try {
       const supabase = createClient();
-      const userId = await currentUserId(supabase);
+      const userId = await currentUserId();
       let mediaPath = editing?.media_path ?? null;
       if (file) {
         const ext = file.name.split(".").pop() || "bin";

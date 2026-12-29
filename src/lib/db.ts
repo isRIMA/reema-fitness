@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { ownerId } from "@/lib/owner";
 
 export function n(value: unknown): number {
   const parsed = Number(value ?? 0);
@@ -32,8 +33,6 @@ export async function fetchAll<T>(
   return rows;
 }
 
-export async function currentUserId(supabase: SupabaseClient): Promise<string> {
-  const { data, error } = await supabase.auth.getUser();
-  if (error || !data.user) throw new Error("يجب تسجيل الدخول");
-  return data.user.id;
+export async function currentUserId(): Promise<string> {
+  return ownerId();
 }

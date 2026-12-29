@@ -55,7 +55,7 @@ export default function PlansPage() {
   async function createPlan(event: FormEvent) {
     event.preventDefault();
     const supabase = createClient();
-    const userId = await currentUserId(supabase);
+    const userId = await currentUserId();
     const { data, error } = await supabase.from("workout_plans").insert({
       user_id: userId,
       name,
@@ -87,7 +87,7 @@ export default function PlansPage() {
     setApplying(true);
     try {
       const supabase = createClient();
-      const userId = await currentUserId(supabase);
+      const userId = await currentUserId();
       const planId = await applyReemaPlan(supabase, userId);
       setSelected(planId);
       toast("أُضيفت خطة ريما دون تسجيل أي جلسة.");
@@ -101,7 +101,7 @@ export default function PlansPage() {
 
   async function activate(plan: WorkoutPlan) {
     const supabase = createClient();
-    const userId = await currentUserId(supabase);
+    const userId = await currentUserId();
     const { error: clearError } = await supabase.from("workout_plans").update({ is_active: false }).eq("user_id", userId).eq("is_active", true);
     if (clearError) {
       toast(clearError.message, "err");
@@ -128,7 +128,7 @@ export default function PlansPage() {
   async function duplicate(plan: WorkoutPlan) {
     try {
       const supabase = createClient();
-      const userId = await currentUserId(supabase);
+      const userId = await currentUserId();
       const { data, error } = await supabase.from("workout_plans").insert({
         user_id: userId,
         name: `${plan.name} (نسخة)`,
@@ -183,7 +183,7 @@ export default function PlansPage() {
 
   async function addDay(planId: string) {
     const supabase = createClient();
-    const userId = await currentUserId(supabase);
+    const userId = await currentUserId();
     const count = days.filter((day) => day.plan_id === planId).length;
     const label = `حصة ${count + 1}`;
     const { error } = await supabase.from("workout_plan_days").insert({
@@ -293,7 +293,7 @@ function DayEditor({
       return;
     }
     const supabase = createClient();
-    const userId = await currentUserId(supabase);
+    const userId = await currentUserId();
     const payload = {
       exercise_id: selectedExerciseId,
       target_sets: Number(sets),

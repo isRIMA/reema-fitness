@@ -17,9 +17,3 @@ export const profileTargetsSchema = z.object({
   carbs_target_g: z.coerce.number().min(0),
   fat_target_g: z.coerce.number().min(0),
 });
-
-export const signupSchema = z.object({
-  display_name: z.string().trim().min(1, "الاسم مطلوب"),
-  email: z.string().email("بريد غير صالح"),
-  password: z.string().min(6, "كلمة المرور 6 أحرف على الأقل"),
-});

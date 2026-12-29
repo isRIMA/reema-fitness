@@ -1,15 +1,16 @@
 import { expect, test } from "@playwright/test";
+import path from "node:path";
 
-const email = `user${Date.now()}@example.com`;
-const password = "secret12";
+test("full fitness tracker flow against local supabase without login", async ({ page }) => {
+  page.on("dialog", (dialog) => dialog.accept());
 
-test("full fitness tracker flow against local supabase", async ({ page }) => {
-  await page.goto("/signup");
-  await page.getByLabel("الاسم").fill("مستخدم الاختبار");
-  await page.getByLabel("البريد الإلكتروني").fill(email);
-  await page.getByLabel("كلمة المرور").fill(password);
-  await page.getByRole("button", { name: "إنشاء الحساب" }).click();
-  await page.waitForURL(/settings|dashboard/, { timeout: 30000 });
+  await page.goto("/");
+  await page.waitForURL(/dashboard/, { timeout: 30000 });
+  await expect(page.getByRole("link", { name: "تسجيل الدخول" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "تسجيل الخروج" })).toHaveCount(0);
+
+  await page.goto("/login");
+  await page.waitForURL(/dashboard/, { timeout: 15000 });
 
   await page.goto("/settings");
   await page.getByLabel("العمر").fill("30");
@@ -44,12 +45,14 @@ test("full fitness tracker flow against local supabase", async ({ page }) => {
 
   await page.goto("/inbody");
   await page.getByRole("button", { name: "إضافة تقرير" }).click();
+  await page.getByLabel("ملف PDF أو صورة").setInputFiles(path.join(__dirname, "fixtures/inbody.pdf"));
   await page.getByLabel("الوزن كغ").fill("80.4");
   await page.getByLabel("الكتلة العضلية الهيكلية كغ").fill("35.2");
   await page.getByLabel("كتلة الدهون كغ").fill("14.1");
   await page.getByLabel("نسبة الدهون %").fill("17.5");
   await page.getByRole("button", { name: "حفظ بعد المراجعة" }).click();
   await expect(page.getByText("عضل 35.2")).toBeVisible();
+  await expect(page.getByRole("button", { name: "الملف" })).toBeVisible();
 
   await page.goto("/workouts/exercises");
   await page.getByPlaceholder("اسم التمرين").fill("ضغط صدر");
@@ -107,4 +110,22 @@ test("full fitness tracker flow against local supabase", async ({ page }) => {
 
   await page.goto("/data");
   await expect(page.getByText("البيانات والنسخ الاحتياطي")).toBeVisible();
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "تنزيل نسخة JSON كاملة" }).click();
+  const download = await downloadPromise;
+  const backupPath = path.join(__dirname, "../test-results/backup.json");
+  await download.saveAs(backupPath);
+  await expect(page.getByText("تم تنزيل النسخة الاحتياطية")).toBeVisible();
+
+  await page.goto("/nutrition");
+  await expect(page.getByText("صدر دجاج")).toBeVisible();
+
+  await page.goto("/data");
+  await page.locator('input[type="file"][accept="application/json"]').setInputFiles(backupPath);
+  await expect(page.getByText("اكتمل الاستيراد")).toBeVisible({ timeout: 20000 });
+
+  await page.goto("/nutrition");
+  await expect(page.getByText("صدر دجاج")).toBeVisible();
+  await page.goto("/inbody");
+  await expect(page.getByText("عضل 35.2")).toBeVisible();
 });

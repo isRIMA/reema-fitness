@@ -110,7 +110,7 @@ function NutritionInner() {
     const name = prompt("اسم الوجبة المفضلة", MEAL_LABELS[meal]);
     if (!name) return;
     const supabase = createClient();
-    const userId = await currentUserId(supabase);
+    const userId = await currentUserId();
     const { data, error } = await supabase.from("favorite_meals").insert({ user_id: userId, name, meal_type: meal }).select("*").single();
     if (error || !data) {
       toast(error?.message || "تعذر الحفظ", "err");
@@ -158,7 +158,7 @@ function NutritionInner() {
 
   async function addFavoriteMeal(fav: FavoriteMeal) {
     const supabase = createClient();
-    const userId = await currentUserId(supabase);
+    const userId = await currentUserId();
     const { data, error } = await supabase.from("favorite_meal_items").select("*").eq("favorite_meal_id", fav.id);
     if (error) {
       toast(error.message, "err");
@@ -485,7 +485,7 @@ function AddFoodModal({
     setSaving(true);
     try {
       const supabase = createClient();
-      const userId = await currentUserId(supabase);
+      const userId = await currentUserId();
       let savedFoodId = foodId;
       if (saveFood && !foodId) {
         const { data, error } = await supabase
@@ -771,7 +771,7 @@ function RecipeModal({
   async function save(event: FormEvent) {
     event.preventDefault();
     const supabase = createClient();
-    const userId = await currentUserId(supabase);
+    const userId = await currentUserId();
     const saved = editingId
       ? await supabase.from("recipes").update({ name, servings: Number(servings) }).eq("id", editingId).select("*").single()
       : await supabase.from("recipes").insert({ user_id: userId, name, servings: Number(servings) }).select("*").single();
@@ -902,7 +902,7 @@ function CopyModal({ open, date, onClose, onCopied }: { open: boolean; date: str
 
   async function copy() {
     const supabase = createClient();
-    const userId = await currentUserId(supabase);
+    const userId = await currentUserId();
     let query = supabase.from("meal_entries").select("*").eq("entry_date", from);
     if (meal !== "all") query = query.eq("meal_type", meal);
     const { data, error } = await query;

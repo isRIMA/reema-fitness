@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   Activity,
   CalendarDays,
@@ -14,10 +14,8 @@ import {
   Settings,
   ChartNoAxesCombined,
   Database,
-  LogOut,
 } from "lucide-react";
 import { useState } from "react";
-import { createClient } from "@/lib/supabase/client";
 import { useApp } from "@/components/providers/AppProviders";
 import { ReminderHost } from "@/components/reminders/ReminderHost";
 
@@ -42,16 +40,8 @@ const MOBILE = [
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  const router = useRouter();
   const { profile } = useApp();
   const [quickOpen, setQuickOpen] = useState(false);
-
-  async function signOut() {
-    const supabase = createClient();
-    await supabase.auth.signOut();
-    router.replace("/login");
-    router.refresh();
-  }
 
   return (
     <div className="min-h-screen lg:grid lg:grid-cols-[240px_1fr]">
@@ -78,10 +68,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             );
           })}
         </nav>
-        <button className="m-4 flex items-center gap-2 rounded-2xl px-3 py-2 text-sm text-muted" onClick={signOut}>
-          <LogOut size={16} />
-          تسجيل الخروج
-        </button>
       </aside>
 
       <div className="flex min-h-screen flex-col pb-32 lg:pb-0">
@@ -90,9 +76,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <div className="text-xs text-muted">مرحباً</div>
             <div className="font-bold">{profile?.display_name || "حسابي"}</div>
           </div>
-          <button className="btn btn-ghost px-3 py-1 text-sm" onClick={signOut}>
-            خروج
-          </button>
         </header>
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-4 sm:px-6">{children}</main>
       </div>
