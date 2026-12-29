@@ -119,6 +119,14 @@ input, select, textarea { color: var(--ink); }
 
 .chart-ltr { direction: ltr; }
 
+.ruler-scroll {
+  direction: ltr;
+  scrollbar-width: none;
+  scroll-snap-type: x mandatory;
+}
+
+.ruler-scroll::-webkit-scrollbar { display: none; }
+
 .sr-only {
   position: absolute;
   width: 1px;
@@ -129,6 +137,50 @@ input, select, textarea { color: var(--ink); }
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+
+.dash-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: 32px;
+  background: #04b7cb;
+  color: white;
+  padding: 1.1rem 1.05rem 1.15rem;
+}
+
+.dash-hero-rings,
+.dash-hero-rings::before,
+.dash-hero-rings::after {
+  position: absolute;
+  border-radius: 999px;
+  pointer-events: none;
+  border: 16px solid rgba(255, 255, 255, 0.10);
+}
+
+.dash-hero-rings {
+  width: 220px;
+  height: 220px;
+  left: -70px;
+  top: -80px;
+}
+
+.dash-hero-rings::before,
+.dash-hero-rings::after {
+  content: "";
+}
+
+.dash-hero-rings::before {
+  inset: 28px;
+}
+
+.dash-hero-rings::after {
+  inset: 56px;
+}
+
+.dash-hero-inner {
+  border-radius: 26px;
+  background: #0298b0;
+  padding: 0.9rem 0.9rem 0.4rem;
 }
 
 .hero-teal {

@@ -37,12 +37,14 @@ export type Profile = {
 
 export type CardioType =
   | "treadmill_intervals"
+  | "treadmill"
   | "walking"
   | "brisk_walking"
   | "running"
   | "cycling"
   | "elliptical"
   | "stairs"
+  | "jump_rope"
   | "swimming"
   | "other";
 
@@ -57,6 +59,8 @@ export type CardioLog = {
   calories_burned: number | null;
   incline_or_speed: string | null;
   notes: string | null;
+  floors_climbed: number | null;
+  jump_count: number | null;
 };
 
 export type CardioRoundKind = "fast" | "slow";

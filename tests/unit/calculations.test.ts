@@ -9,6 +9,7 @@ import { displayToKg, kgToDisplay } from "../../src/lib/units";
 import { cardioTitle, stepsGoal, stepsPercent } from "../../src/lib/cardio";
 import { generateIntervalRounds, parseDurationMinutes, roundsDuration, roundsSummary } from "../../src/lib/cardio-rounds";
 import { cardioLogSchema, dailyStepsSchema } from "../../src/lib/validations";
+import { dailyWorkoutGoalPercent, foodWorkoutStreak } from "../../src/lib/streak";
 
 describe("nutrition scaling", () => {
   it("scales a per-100g food to 150g", () => {
@@ -208,5 +209,17 @@ describe("cardio and steps", () => {
       })),
       { duration_minutes: 30, distance_km: 2.4, calories_burned: 210 },
     )).toBe("6 جولات · 30 د · لفل 3–8 · 2.4 كم · 210 سعرة");
+  });
+});
+
+describe("dashboard goals", () => {
+  it("counts strength and cardio as half of the daily workout goal", () => {
+    expect(dailyWorkoutGoalPercent(true, false)).toBe(50);
+    expect(dailyWorkoutGoalPercent(true, true)).toBe(100);
+  });
+
+  it("counts a streak ending yesterday when today is incomplete", () => {
+    expect(foodWorkoutStreak(["2026-12-27", "2026-12-28"], "2026-12-29")).toBe(2);
+    expect(foodWorkoutStreak(["2026-12-28", "2026-12-29"], "2026-12-29")).toBe(2);
   });
 });

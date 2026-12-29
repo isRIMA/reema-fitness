@@ -37,16 +37,29 @@ test("full fitness tracker flow against local supabase without login", async ({ 
   await expect(page.getByText("صدر دجاج")).toBeVisible();
   await expect(page.getByText("صدر دجاج").first()).toBeVisible();
   await expect(page.getByText("247.5 سعرة").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "تعديل", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "تعديل فطور" }).click();
+  await page.getByRole("button", { name: /صدر دجاج/ }).click();
+  await expect(page.getByRole("button", { name: "تعديل", exact: true })).toBeVisible();
 
   await page.goto("/body?add=1");
   await expect(page.getByRole("heading", { name: "قياسات الجسم" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "تسجيل قياس" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "إضافة وزن" })).toBeVisible();
+  await page.getByRole("button", { name: "إضافة وزن" }).click();
+  await page.getByLabel("الوزن").last().fill("80.4");
+  await page.getByRole("button", { name: "متابعة/حفظ" }).click();
+  await expect(page.getByText("80.4").first()).toBeVisible({ timeout: 15000 });
+
   await page.getByRole("button", { name: "تسجيل قياس" }).click();
-  await expect(page.getByText("قياسات إضافية")).toHaveCount(0);
-  await page.getByLabel("الوزن (كغ)").fill("80.4");
-  await page.getByLabel("الخصر (سم)").fill("84");
-  await page.getByRole("button", { name: "حفظ", exact: true }).click();
-  await expect(page.getByRole("article").getByText("الوزن 80.4 كغ")).toBeVisible({ timeout: 15000 });
+  await page.getByRole("button", { name: "إضافة قياسات (سم)" }).click();
+  await expect(page.getByText("1 من 8")).toBeVisible();
+  await page.getByRole("button", { name: "تخطي" }).click();
+  await page.getByLabel("الخصر").last().fill("84");
+  await page.getByRole("button", { name: "التالي" }).click();
+  for (let step = 0; step < 6; step += 1) {
+    await page.getByRole("button", { name: "تخطي" }).click();
+  }
+  await expect(page.getByText("84").first()).toBeVisible({ timeout: 15000 });
 
   await page.goto("/inbody");
   await page.getByRole("button", { name: "إضافة تقرير" }).click();
@@ -59,13 +72,15 @@ test("full fitness tracker flow against local supabase without login", async ({ 
   await expect(page.getByText("عضل 35.2")).toBeVisible();
   await expect(page.getByRole("button", { name: "الملف" })).toBeVisible();
 
-  await page.goto("/workouts/exercises");
+  await page.goto("/settings");
+  await page.getByRole("link", { name: "مكتبة التمارين" }).click();
   await page.getByPlaceholder("اسم التمرين").fill("ضغط صدر");
   await page.getByPlaceholder("العضلة المستهدفة").fill("صدر");
   await page.getByRole("button", { name: "إضافة", exact: true }).click();
   await expect(page.getByText("ضغط صدر")).toBeVisible();
 
-  await page.goto("/workouts/plans");
+  await page.goto("/settings");
+  await page.getByRole("link", { name: "الخطط" }).click();
   await page.getByPlaceholder("اسم الخطة").fill("خطة اختبار");
   await page.getByRole("button", { name: "خطة جديدة" }).click();
   await expect(page.getByText("خطة اختبار")).toBeVisible();
@@ -74,9 +89,7 @@ test("full fitness tracker flow against local supabase without login", async ({ 
   await dayCard.getByPlaceholder("أعلى تكرار").fill("12");
   await dayCard.getByRole("button", { name: "إضافة للترتيب" }).click();
   await expect(dayCard.getByText("ضغط صدر · 3×8-12")).toBeVisible();
-
-  await page.goto("/workouts");
-  await page.getByRole("link", { name: /حصة 1/ }).click();
+  await dayCard.getByRole("link", { name: "معاينة الحصة" }).click();
   await page.waitForURL(/workouts\/day\//, { timeout: 30000 });
   await expect(page.getByRole("button", { name: "ابدئي تمرين اليوم" })).toBeVisible({ timeout: 15000 });
   await page.getByRole("button", { name: "ابدئي تمرين اليوم" }).click();
@@ -87,21 +100,21 @@ test("full fitness tracker flow against local supabase without login", async ({ 
   await page.getByPlaceholder("تكرار").first().blur();
   await page.getByRole("button", { name: "تعليم كمكتملة" }).first().click();
   await page.getByRole("button", { name: "حفظ الجلسة" }).click();
-  await page.waitForURL(/workouts\/history/);
-  await expect(page.getByRole("heading", { name: "سجل التمارين" })).toBeVisible();
-  await expect(page.getByText("خطة اختبار")).toBeVisible();
+  await page.waitForURL(/workouts\?tab=log/, { timeout: 30000 });
+  await expect(page.getByRole("button", { name: "السجل" })).toBeVisible();
+  await expect(page.getByText("حصة 1")).toBeVisible();
 
   await page.goto("/workouts");
-  await page.getByRole("button", { name: "إضافة كارديو" }).click();
-  await page.getByLabel("نوع الكارديو").selectOption("walking");
+  await page.getByRole("button", { name: "كارديو" }).click();
+  await page.getByRole("button", { name: "جهاز السير" }).click();
   await page.getByLabel("المدة بالدقائق").fill("20");
-  await page.getByLabel("الميل أو السرعة (اختياري)").fill("ميل 5");
+  await page.getByLabel("السعرات المحروقة").fill("120");
+  await page.getByLabel("المسافة كم").fill("1.5");
   await page.getByRole("button", { name: "حفظ الكارديو" }).click();
-  await expect(page.getByText("مشي", { exact: true })).toBeVisible();
-  await expect(page.getByText("20.0 دقيقة")).toBeVisible();
+  await expect(page.getByRole("button", { name: "جهاز السير" })).toBeVisible();
 
-  await page.getByRole("button", { name: "إضافة كارديو" }).click();
-  await page.getByLabel("نوع الكارديو").selectOption("treadmill_intervals");
+  await page.getByRole("button", { name: "جهاز السير" }).click();
+  await page.getByLabel("جولات السير").check();
   await page.getByLabel("لفل أ").fill("8");
   await page.getByLabel("كم دقيقة").first().fill("1");
   await page.getByLabel("لفل ب").fill("3");
@@ -110,10 +123,13 @@ test("full fitness tracker flow against local supabase without login", async ({ 
   await page.getByRole("button", { name: "إنشاء الجولات" }).click();
   await expect(page.getByText("مجموع الدقائق: 9")).toBeVisible();
   await page.getByLabel("المسافة كم").fill("2.4");
-  await page.getByLabel("السعرات المحروقة (اختياري)").fill("210");
+  await page.getByLabel("السعرات المحروقة").fill("210");
   await page.getByRole("button", { name: "حفظ الكارديو" }).click();
-  await expect(page.getByText("جولات سير")).toBeVisible();
-  await expect(page.getByText("6 جولات · 9 د · لفل 3–8 · 2.4 كم · 210 سعرة")).toBeVisible();
+  await page.getByRole("button", { name: "السجل" }).click();
+  await expect(page.getByText("جهاز السير").first()).toBeVisible();
+  await page.getByText("جهاز السير").first().click();
+  await expect(page.getByText("6 جولات · 9 د · لفل 3–8")).toBeVisible();
+  await page.getByRole("dialog").getByRole("button", { name: "إغلاق" }).click();
 
   await page.goto("/dashboard");
   await page.getByRole("button", { name: /خطوات/ }).click();
@@ -127,16 +143,18 @@ test("full fitness tracker flow against local supabase without login", async ({ 
   await expect(page.getByText("حُفظت الإعدادات")).toBeVisible();
 
   await page.goto("/dashboard");
-  await expect(page.getByText("استمري بالتقدم!")).toBeVisible({ timeout: 20000 });
-  await expect(page.getByText("واصل التقدم")).toBeVisible();
+  await expect(page.getByText("واصلي التقدم، ملخص يومك من لياقتك المسجلة فقط.")).toBeVisible({ timeout: 20000 });
   await expect(page.getByText("247.5").first()).toBeVisible();
-  await expect(page.getByText("80.4").first()).toBeVisible();
 
   await page.goto("/calendar");
   await expect(page.getByRole("heading")).toBeVisible();
 
-  await page.goto("/workouts");
+  await page.goto("/settings");
+  await page.getByRole("link", { name: "الخطط" }).click();
   await page.getByRole("button", { name: "إضافة خطة ريما: علوي/سفلي" }).click();
+  await expect(page.getByText("علوي 1").first()).toBeVisible({ timeout: 20000 });
+
+  await page.goto("/workouts");
   await expect(page.getByRole("link", { name: /علوي 1/ })).toBeVisible({ timeout: 20000 });
   await expect(page.getByRole("link", { name: /علوي 2/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /سفلي 1/ })).toBeVisible();

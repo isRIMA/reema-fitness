@@ -2,12 +2,14 @@ import type { CardioLog, CardioType } from "@/lib/types";
 
 export const CARDIO_TYPES: { id: CardioType; label: string }[] = [
   { id: "treadmill_intervals", label: "جولات سير" },
+  { id: "treadmill", label: "جهاز السير" },
   { id: "walking", label: "مشي" },
   { id: "brisk_walking", label: "مشي سريع" },
   { id: "running", label: "جري" },
   { id: "cycling", label: "دراجة" },
-  { id: "elliptical", label: "إليبتيكال" },
-  { id: "stairs", label: "درج" },
+  { id: "elliptical", label: "الأوبتكال" },
+  { id: "stairs", label: "الدرج" },
+  { id: "jump_rope", label: "نط حبل" },
   { id: "swimming", label: "سباحة" },
   { id: "other", label: "أخرى" },
 ];

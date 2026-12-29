@@ -202,7 +202,7 @@ export default function SessionPage() {
     if (error) toast(error.message, "err");
     else {
       toast("حُفظت الجلسة وستظهر في التقويم والسجل");
-      router.push("/workouts/history");
+      router.push("/workouts?tab=log");
     }
   }
 

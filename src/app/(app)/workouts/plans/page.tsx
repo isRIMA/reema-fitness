@@ -338,7 +338,10 @@ function DayEditor({
 
   return (
     <div className="card p-4">
-      <div className="mb-2 text-lg font-bold">{day.short_label || day.name}</div>
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <div className="text-lg font-bold">{day.short_label || day.name}</div>
+        <Link className="text-sm font-bold text-teal" href={`/workouts/day/${day.id}`}>معاينة الحصة</Link>
+      </div>
       <div className="flex flex-wrap items-center gap-2">
         <input className="field w-auto" aria-label="اسم الحصة" value={name} onChange={(e) => setName(e.target.value)} />
         <label className="text-sm"><input type="checkbox" checked={rest} onChange={(e) => setRest(e.target.checked)} /> راحة</label>

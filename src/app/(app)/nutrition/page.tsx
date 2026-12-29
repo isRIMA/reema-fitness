@@ -9,12 +9,12 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { ProgressRing } from "@/components/ui/ProgressRing";
 import { DateStrip } from "@/components/ui/DateStrip";
 import { PillTabs } from "@/components/ui/PillTabs";
-import { BookOpen, ChefHat, Copy, Plus } from "lucide-react";
+import { BookOpen, ChefHat, Copy, Flame, Pencil, Plus, Star, Trash2 } from "lucide-react";
 import { currentUserId, n } from "@/lib/db";
 import { errorMessage } from "@/lib/errors";
 import { mealEntrySchema } from "@/lib/validations";
 import { addDaysISO, endOfMonth, endOfWeek, formatArabicDate, formatNumber, startOfMonth, startOfWeek, todayISO } from "@/lib/format";
-import { adherencePercent, recipePerServing, remaining, scaleNutrients, sumNutrients } from "@/lib/calc/nutrition";
+import { adherencePercent, recipePerServing, scaleNutrients, sumNutrients } from "@/lib/calc/nutrition";
 import {
   MEAL_LABELS,
   type FavoriteMeal,
@@ -46,6 +46,8 @@ function NutritionInner() {
   const [recipeOpen, setRecipeOpen] = useState(false);
   const [copyOpen, setCopyOpen] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [editingMeal, setEditingMeal] = useState<MealType | null>(null);
+  const [pickedItem, setPickedItem] = useState<MealEntry | null>(null);
 
   async function load() {
     if (!profile) return;
@@ -102,46 +104,42 @@ function NutritionInner() {
     }
   }
 
-  async function saveFavorite(meal: MealType) {
-    const items = entries.filter((item) => item.meal_type === meal);
-    if (!items.length) {
-      toast("لا توجد أصناف في هذه الوجبة", "err");
-      return;
-    }
-    const name = prompt("اسم الوجبة المفضلة", MEAL_LABELS[meal]);
-    if (!name) return;
+  async function favoriteItem(item: MealEntry) {
     const supabase = createClient();
     const userId = await currentUserId();
-    const { data, error } = await supabase.from("favorite_meals").insert({ user_id: userId, name, meal_type: meal }).select("*").single();
+    const { data, error } = await supabase.from("favorite_meals").insert({
+      user_id: userId,
+      name: item.name,
+      meal_type: item.meal_type,
+    }).select("*").single();
     if (error || !data) {
       toast(error?.message || "تعذر الحفظ", "err");
       return;
     }
-    const { error: itemError } = await supabase.from("favorite_meal_items").insert(
-      items.map((item, index) => ({
-        favorite_meal_id: data.id,
-        user_id: userId,
-        food_id: item.food_id,
-        recipe_id: item.recipe_id,
-        name: item.name,
-        quantity: item.quantity,
-        unit: item.unit,
-        basis: item.basis,
-        base_calories: item.base_calories,
-        base_protein_g: item.base_protein_g,
-        base_carbs_g: item.base_carbs_g,
-        base_fat_g: item.base_fat_g,
-        grams_per_serving: item.grams_per_serving,
-        calories: item.calories,
-        protein_g: item.protein_g,
-        carbs_g: item.carbs_g,
-        fat_g: item.fat_g,
-        sort_order: index,
-      })),
-    );
+    const { error: itemError } = await supabase.from("favorite_meal_items").insert({
+      favorite_meal_id: data.id,
+      user_id: userId,
+      food_id: item.food_id,
+      recipe_id: item.recipe_id,
+      name: item.name,
+      quantity: item.quantity,
+      unit: item.unit,
+      basis: item.basis,
+      base_calories: item.base_calories,
+      base_protein_g: item.base_protein_g,
+      base_carbs_g: item.base_carbs_g,
+      base_fat_g: item.base_fat_g,
+      grams_per_serving: item.grams_per_serving,
+      calories: item.calories,
+      protein_g: item.protein_g,
+      carbs_g: item.carbs_g,
+      fat_g: item.fat_g,
+      sort_order: 0,
+    });
     if (itemError) toast(itemError.message, "err");
     else {
-      toast("حُفظت الوجبة في المفضلة");
+      toast("حُفظ في المفضلة");
+      setPickedItem(null);
       void load();
     }
   }
@@ -201,12 +199,6 @@ function NutritionInner() {
     <div className="space-y-4">
       <DateStrip value={date} onChange={setDate} title="التغذية والسعرات" />
 
-      <div className="grid grid-cols-4 gap-2">
-        <IconAction label="إضافة طعام" tone="teal" onClick={() => setAddOpen(true)}><Plus size={22} /></IconAction>
-        <IconAction label="نسخ من يوم سابق" tone="lime" onClick={() => setCopyOpen(true)}><Copy size={22} /></IconAction>
-        <IconAction label="مكتبة الأطعمة" tone="amber" onClick={() => setLibraryOpen(true)}><BookOpen size={22} /></IconAction>
-        <IconAction label="الوصفات" tone="teal" onClick={() => setRecipeOpen(true)}><ChefHat size={22} /></IconAction>
-      </div>
       <PillTabs
         value={range}
         onChange={setRange}
@@ -217,32 +209,42 @@ function NutritionInner() {
         ]}
       />
 
-      <section className="card grid gap-4 p-4 sm:grid-cols-[auto_1fr]">
-        <ProgressRing
-          value={adherencePercent(totals.calories, profile.calorie_target)}
-          label={`${adherencePercent(totals.calories, profile.calorie_target)}%`}
-          sub="من الهدف"
-          size={110}
-        />
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-muted">
-                <th className="py-2 text-right">العنصر</th>
-                <th>المستهلك</th>
-                <th>الهدف</th>
-                <th>المتبقي</th>
-              </tr>
-            </thead>
-            <tbody>
-              <SummaryRow label="السعرات" consumed={totals.calories} target={profile.calorie_target} />
-              <SummaryRow label="البروتين" consumed={totals.protein_g} target={n(profile.protein_target_g)} />
-              <SummaryRow label="الكربوهيدرات" consumed={totals.carbs_g} target={n(profile.carbs_target_g)} />
-              <SummaryRow label="الدهون" consumed={totals.fat_g} target={n(profile.fat_target_g)} />
-            </tbody>
-          </table>
+      <section className="card p-4">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <MacroRing label="السعرات" value={totals.calories} target={profile.calorie_target} unit="" />
+          <MacroRing label="البروتين" value={totals.protein_g} target={n(profile.protein_target_g)} unit="غ" />
+          <MacroRing label="الكارب" value={totals.carbs_g} target={n(profile.carbs_target_g)} unit="غ" />
+          <MacroRing label="الدهون" value={totals.fat_g} target={n(profile.fat_target_g)} unit="غ" />
         </div>
       </section>
+
+      <section className="card p-4">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-lg font-extrabold">السعرات الحرارية</h2>
+          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-teal-soft text-teal">
+            <Flame size={20} />
+          </span>
+        </div>
+        <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-card">
+          <div className="h-full rounded-full bg-lime" style={{ width: `${Math.min(100, adherencePercent(totals.calories, profile.calorie_target))}%` }} />
+        </div>
+        <div className="mt-3 text-3xl font-extrabold">
+          {formatNumber(totals.calories, 1)} / {formatNumber(profile.calorie_target)} kcal
+        </div>
+      </section>
+
+      <section className="grid grid-cols-3 gap-2">
+        <MacroCard title="البروتين" icon="🥩" value={totals.protein_g} target={n(profile.protein_target_g)} />
+        <MacroCard title="الدهون" icon="🥑" value={totals.fat_g} target={n(profile.fat_target_g)} />
+        <MacroCard title="الكارب" icon="🌽" value={totals.carbs_g} target={n(profile.carbs_target_g)} />
+      </section>
+
+      <div className="grid grid-cols-4 gap-2">
+        <IconAction label="إضافة طعام" tone="teal" onClick={() => setAddOpen(true)}><Plus size={22} /></IconAction>
+        <IconAction label="نسخ من يوم سابق" tone="lime" onClick={() => setCopyOpen(true)}><Copy size={22} /></IconAction>
+        <IconAction label="مكتبة الأطعمة" tone="amber" onClick={() => setLibraryOpen(true)}><BookOpen size={22} /></IconAction>
+        <IconAction label="الوصفات" tone="teal" onClick={() => setRecipeOpen(true)}><ChefHat size={22} /></IconAction>
+      </div>
 
       {range !== "day" ? (
         <section className="card p-4">
@@ -266,8 +268,16 @@ function NutritionInner() {
                 <h2 className="font-bold">{MEAL_LABELS[meal]}</h2>
                 <p className="text-xs text-muted">{formatNumber(mealTotal.calories)} سعرة</p>
               </div>
-              <button className="btn btn-ghost px-3 py-1 text-sm" onClick={() => void saveFavorite(meal)}>
-                حفظ كمفضلة
+              <button
+                type="button"
+                className={`flex h-10 w-10 items-center justify-center rounded-full ${editingMeal === meal ? "bg-lime text-[#1e2a32]" : "bg-teal-soft text-teal-deep"}`}
+                aria-label={`تعديل ${MEAL_LABELS[meal]}`}
+                onClick={() => {
+                  setEditingMeal((current) => (current === meal ? null : meal));
+                  setPickedItem(null);
+                }}
+              >
+                <Pencil size={18} />
               </button>
             </div>
             {items.length === 0 ? (
@@ -275,17 +285,34 @@ function NutritionInner() {
             ) : (
               <ul className="space-y-2">
                 {items.map((item) => (
-                  <li key={item.id} className="flex items-center justify-between gap-3 rounded-2xl bg-bg px-3 py-2">
-                    <div>
-                      <div className="font-semibold">{item.name}</div>
-                      <div className="text-xs text-muted">
-                        {formatNumber(n(item.quantity), 1)} {unitLabel(item.unit)} · {formatNumber(n(item.calories), 1)} سعرة · ب {formatNumber(n(item.protein_g), 1)} · ك {formatNumber(n(item.carbs_g), 1)} · د {formatNumber(n(item.fat_g), 1)}
+                  <li key={item.id} className="rounded-2xl bg-bg px-3 py-2">
+                    <button
+                      type="button"
+                      className="flex w-full items-center justify-between gap-3 text-right"
+                      onClick={() => {
+                        if (editingMeal === meal) setPickedItem(item);
+                      }}
+                    >
+                      <div>
+                        <div className="font-semibold">{item.name}</div>
+                        <div className="text-xs text-muted">
+                          {formatNumber(n(item.quantity), 1)} {unitLabel(item.unit)} · {formatNumber(n(item.calories), 1)} سعرة · ب {formatNumber(n(item.protein_g), 1)} · ك {formatNumber(n(item.carbs_g), 1)} · د {formatNumber(n(item.fat_g), 1)}
+                        </div>
                       </div>
-                    </div>
-                    <div className="flex gap-1">
-                      <button className="btn btn-ghost px-3 py-1 text-xs" onClick={() => setEdit(item)}>تعديل</button>
-                      <button className="btn btn-danger px-3 py-1 text-xs" onClick={() => void removeEntry(item.id)}>حذف</button>
-                    </div>
+                    </button>
+                    {editingMeal === meal && pickedItem?.id === item.id ? (
+                      <div className="mt-2 flex gap-2">
+                        <button type="button" className="btn btn-ghost px-3 py-1 text-xs" aria-label="تعديل" onClick={() => setEdit(item)}>
+                          <Pencil size={14} /> تعديل
+                        </button>
+                        <button type="button" className="btn btn-danger px-3 py-1 text-xs" aria-label="حذف" onClick={() => void removeEntry(item.id)}>
+                          <Trash2 size={14} /> حذف
+                        </button>
+                        <button type="button" className="btn btn-ghost px-3 py-1 text-xs" aria-label="مفضلة" onClick={() => void favoriteItem(item)}>
+                          <Star size={14} /> مفضلة
+                        </button>
+                      </div>
+                    ) : null}
                   </li>
                 ))}
               </ul>
@@ -372,14 +399,33 @@ function IconAction({
   );
 }
 
-function SummaryRow({ label, consumed, target }: { label: string; consumed: number; target: number }) {
+function MacroRing({ label, value, target, unit }: { label: string; value: number; target: number; unit: string }) {
   return (
-    <tr className="border-t border-line">
-      <td className="py-2 font-medium">{label}</td>
-      <td className="text-center">{formatNumber(consumed, 1)}</td>
-      <td className="text-center">{formatNumber(target, 0)}</td>
-      <td className="text-center">{formatNumber(remaining(consumed, target), 1)}</td>
-    </tr>
+    <div className="flex flex-col items-center gap-1">
+      <ProgressRing
+        value={adherencePercent(value, target)}
+        label={`${adherencePercent(value, target)}%`}
+        sub={label}
+        size={92}
+      />
+      <div className="text-[11px] text-muted">{formatNumber(value, 1)}{unit ? ` ${unit}` : ""}</div>
+    </div>
+  );
+}
+
+function MacroCard({ title, icon, value, target }: { title: string; icon: string; value: number; target: number }) {
+  const pct = Math.min(100, adherencePercent(value, target));
+  return (
+    <div className="card p-3">
+      <div className="flex items-center justify-between gap-1">
+        <div className="text-sm font-extrabold">{title}</div>
+        <div className="text-lg" aria-hidden>{icon}</div>
+      </div>
+      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-bg">
+        <div className="h-full rounded-full bg-teal" style={{ width: `${pct}%` }} />
+      </div>
+      <div className="mt-2 text-sm font-extrabold">{formatNumber(value, 1)} / {formatNumber(target)}g</div>
+    </div>
   );
 }
 

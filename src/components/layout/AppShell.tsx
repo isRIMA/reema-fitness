@@ -102,7 +102,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-4 sm:px-6">{children}</main>
       </div>
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 rounded-t-[28px] bg-nav px-3 pb-[max(0.55rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-8px_24px_rgba(30,42,50,0.06)] lg:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-30 rounded-t-[28px] bg-white px-3 pb-[max(0.55rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-6px_16px_rgba(30,42,50,0.10)] dark:bg-[#172228] lg:hidden">
         <div className="relative mx-auto grid max-w-lg grid-cols-5 items-end">
           {MOBILE.slice(0, 2).map((item) => (
             <MobileLink key={item.href} {...item} active={pathname === item.href || pathname.startsWith(`${item.href}/`)} />
