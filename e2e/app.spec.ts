@@ -145,6 +145,10 @@ test("full fitness tracker flow against local supabase without login", async ({ 
 
   await page.goto("/dashboard");
   await expect(page.getByText(motivationForDay())).toBeVisible({ timeout: 20000 });
+  await expect(page.locator(".dash-hero").getByText("المستهلك", { exact: true })).toHaveCount(2);
+  await expect(page.locator(".dash-hero").getByText("السعرات", { exact: true })).toBeVisible();
+  await expect(page.locator(".dash-hero").getByText("المستهلكات")).toHaveCount(0);
+  await expect(page.locator(".dash-hero").getByText("الهدف")).toHaveCount(0);
   await expect(page.getByText("247.5").first()).toBeVisible();
 
   await page.goto("/calendar");

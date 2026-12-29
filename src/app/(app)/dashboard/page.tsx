@@ -121,8 +121,8 @@ function DashboardInner() {
         </div>
 
         <div className="relative z-10 mt-2.5 grid grid-cols-3 gap-2 text-center">
-          <HeroStat label="المستهلكات" value={formatNumber(consumed, 1)} />
-          <HeroStat label="الهدف" value={formatNumber(target)} />
+          <HeroStat label="المستهلك" value={formatNumber(consumed, 1)} />
+          <HeroStat label="السعرات" value={formatNumber(target)} />
           <HeroStat label="المتبقي" value={formatNumber(left, 1)} />
         </div>
 
@@ -132,7 +132,7 @@ function DashboardInner() {
             <img src="/dashboard/woman.png" alt="" className="dash-hero-figure shrink-0" />
             <div className="flex min-w-0 flex-1 flex-col justify-center pb-1">
               <div className="flex items-center gap-1.5">
-                <div className="text-[26px] font-extrabold leading-none text-[#f4e36a]">المستهلكات</div>
+                <div className="text-[26px] font-extrabold leading-none text-[#f4e36a]">المستهلك</div>
                 <Flame size={16} className="text-[#b6f23a]" fill="currentColor" />
                 <Flame size={16} className="text-[#b6f23a]" fill="currentColor" />
                 <Flame size={16} className="text-white" fill="currentColor" />
