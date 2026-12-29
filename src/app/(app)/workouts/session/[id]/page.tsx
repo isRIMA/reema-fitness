@@ -1,14 +1,15 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
+import { Check, Pencil } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useApp } from "@/components/providers/AppProviders";
 import { ExerciseThumb } from "@/components/workouts/ExerciseThumb";
 import { DateStrip } from "@/components/ui/DateStrip";
 import { n } from "@/lib/db";
-import { formatArabicDate } from "@/lib/format";
+import { formatArabicDate, formatNumber } from "@/lib/format";
 import { formatLastTime, targetLabel } from "@/lib/exercise-media";
 import { comparePerformance, suggestProgression } from "@/lib/calc/progression";
 import { loadLastPerformance, type LastPerformance } from "@/lib/workout-session";
@@ -26,6 +27,8 @@ export default function SessionPage() {
   const [timerOn, setTimerOn] = useState(false);
   const [replacing, setReplacing] = useState<WorkoutSessionExercise | null>(null);
   const [replaceUrl, setReplaceUrl] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const exerciseRefs = useRef<Record<string, HTMLElement | null>>({});
 
   async function load() {
     const supabase = createClient();
@@ -84,15 +87,59 @@ export default function SessionPage() {
     const { error } = await supabase.from("workout_sets").update(payload).eq("id", set.id);
     if (error) toast(error.message, "err");
     else {
-      setSets((prev) => prev.map((item) => (item.id === set.id ? { ...item, ...payload } : item)));
+      const nextSets = sets.map((item) => (item.id === set.id ? { ...item, ...payload } : item));
+      setSets(nextSets);
       if (patch.is_done) {
         const exercise = exercises.find((item) => item.id === set.session_exercise_id);
         if (exercise) {
           setTimer(exercise.rest_seconds);
           setTimerOn(true);
         }
+        if (exerciseFinished(set.session_exercise_id, nextSets)) {
+          setEditingId((current) => (current === set.session_exercise_id ? null : current));
+          scrollToNextOpen(set.session_exercise_id, nextSets);
+        }
+      } else if (patch.is_done === false) {
+        setEditingId(set.session_exercise_id);
       }
     }
+  }
+
+  function exerciseFinished(exerciseId: string, rows: WorkoutSet[]) {
+    const exerciseSets = rows.filter((item) => item.session_exercise_id === exerciseId);
+    return exerciseSets.length > 0 && exerciseSets.every((item) => item.is_done);
+  }
+
+  function scrollToNextOpen(exerciseId: string, rows: WorkoutSet[]) {
+    const index = exercises.findIndex((item) => item.id === exerciseId);
+    const next = exercises.slice(index + 1).find((item) => !exerciseFinished(item.id, rows) || editingId === item.id);
+    const target = next ?? exercises.find((item) => !exerciseFinished(item.id, rows));
+    if (!target) return;
+    window.setTimeout(() => {
+      exerciseRefs.current[target.id]?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 80);
+  }
+
+  async function finishExercise(exercise: WorkoutSessionExercise) {
+    const exerciseSets = sets.filter((item) => item.session_exercise_id === exercise.id);
+    const pending = exerciseSets.filter((item) => !item.is_done);
+    const supabase = createClient();
+    for (const set of pending) {
+      const { error } = await supabase.from("workout_sets").update({
+        is_done: true,
+        completed_at: new Date().toISOString(),
+      }).eq("id", set.id);
+      if (error) {
+        toast(error.message, "err");
+        return;
+      }
+    }
+    const nextSets = sets.map((item) => (
+      item.session_exercise_id === exercise.id ? { ...item, is_done: true, completed_at: item.completed_at ?? new Date().toISOString() } : item
+    ));
+    setSets(nextSets);
+    setEditingId((current) => (current === exercise.id ? null : current));
+    scrollToNextOpen(exercise.id, nextSets);
   }
 
   async function addSet(exercise: WorkoutSessionExercise) {
@@ -208,8 +255,42 @@ export default function SessionPage() {
         const prev = previous[exercise.id];
         const top = [...exerciseSets].filter((item) => item.is_done).sort((a, b) => n(b.weight_kg) - n(a.weight_kg) || (b.reps ?? 0) - (a.reps ?? 0))[0];
         const repMode = exercise.rep_mode ?? "reps";
+        const finished = exerciseFinished(exercise.id, sets);
+        const collapsed = finished && editingId !== exercise.id;
+        if (collapsed) {
+          return (
+            <section
+              key={exercise.id}
+              ref={(node) => { exerciseRefs.current[exercise.id] = node; }}
+              className="card flex items-center gap-3 p-3"
+            >
+              <ExerciseThumb name={exercise.name} mediaUrl={exercise.media_url} mediaPath={exercise.media_path} size={48} />
+              <div className="min-w-0 flex-1">
+                <div className="truncate font-bold">{exercise.name}</div>
+                <div className="truncate text-sm text-muted">{setSummary(exerciseSets)}</div>
+              </div>
+              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-lime text-[#1e2a32]" aria-label="مكتمل">
+                <Check size={18} />
+              </span>
+              {!readOnly ? (
+                <button
+                  type="button"
+                  className="flex h-9 w-9 items-center justify-center rounded-full bg-teal-soft text-teal-deep"
+                  aria-label={`تعديل ${exercise.name}`}
+                  onClick={() => setEditingId(exercise.id)}
+                >
+                  <Pencil size={16} />
+                </button>
+              ) : null}
+            </section>
+          );
+        }
         return (
-          <section key={exercise.id} className="card p-4">
+          <section
+            key={exercise.id}
+            ref={(node) => { exerciseRefs.current[exercise.id] = node; }}
+            className="card p-4"
+          >
             <div className="flex items-start gap-3">
               <ExerciseThumb name={exercise.name} mediaUrl={exercise.media_url} mediaPath={exercise.media_path} size={68} />
               <div className="min-w-0 flex-1">
@@ -244,6 +325,11 @@ export default function SessionPage() {
               ))}
             </div>
             {!readOnly ? <button className="btn btn-ghost mt-3 w-full" onClick={() => void addSet(exercise)}>مجموعة إضافية</button> : null}
+            {!readOnly ? (
+              <button className="btn btn-lime mt-2 w-full" type="button" onClick={() => void finishExercise(exercise)}>
+                إنهاء التمرين
+              </button>
+            ) : null}
           </section>
         );
       })}
@@ -268,6 +354,17 @@ export default function SessionPage() {
       ) : null}
     </div>
   );
+}
+
+function setSummary(sets: WorkoutSet[]) {
+  const parts = sets.map((set) => {
+    const weightValue = set.weight_kg == null ? null : n(set.weight_kg);
+    const weight = weightValue == null ? "—" : `${formatNumber(weightValue, Number.isInteger(weightValue) ? 0 : 1)}كجم`;
+    const reps = set.reps == null ? "—" : String(set.reps);
+    return `${weight} × ${reps}`;
+  });
+  const shown = parts.slice(0, 3).join("، ");
+  return `${sets.length} × ${shown}${parts.length > 3 ? "…" : ""}`;
 }
 
 function SetEditor({
