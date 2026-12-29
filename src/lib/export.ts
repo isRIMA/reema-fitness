@@ -21,6 +21,8 @@ export const EXPORT_TABLES = [
   "workout_session_exercises",
   "workout_sets",
   "day_notes",
+  "cardio_logs",
+  "daily_steps",
 ] as const;
 
 export type BackupPayload = {

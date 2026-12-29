@@ -32,7 +32,7 @@ test("full fitness tracker flow against local supabase without login", async ({ 
   await page.getByLabel("البروتين").fill("46.5");
   await page.getByLabel("الكربوهيدرات").fill("0");
   await page.getByLabel("الدهون").fill("5.4");
-  await expect(page.getByText("247.5 سعرة")).toBeVisible();
+  await expect(page.getByText("قيم هذا الصنف: 247.5")).toBeVisible();
   await page.getByRole("button", { name: "حفظ", exact: true }).click();
   await expect(page.getByText("صدر دجاج")).toBeVisible();
   await expect(page.getByRole("cell", { name: "247.5" })).toBeVisible();
@@ -86,6 +86,26 @@ test("full fitness tracker flow against local supabase without login", async ({ 
   await page.waitForURL(/workouts\/history/);
   await expect(page.getByRole("heading", { name: "سجل التمارين" })).toBeVisible();
   await expect(page.getByText("خطة اختبار")).toBeVisible();
+
+  await page.goto("/workouts");
+  await page.getByRole("button", { name: "إضافة كارديو" }).click();
+  await page.getByLabel("نوع الكارديو").selectOption("walking");
+  await page.getByLabel("المدة بالدقائق").fill("20");
+  await page.getByLabel("الميل أو السرعة (اختياري)").fill("ميل 5");
+  await page.getByRole("button", { name: "حفظ الكارديو" }).click();
+  await expect(page.getByText("مشي", { exact: true })).toBeVisible();
+  await expect(page.getByText("20.0 دقيقة")).toBeVisible();
+
+  await page.goto("/dashboard");
+  await page.getByRole("button", { name: /خطوات/ }).click();
+  await page.getByLabel("عدد الخطوات").fill("3695");
+  await page.getByRole("button", { name: "حفظ الخطوات" }).click();
+  await expect(page.getByText("3,695")).toBeVisible();
+
+  await page.goto("/settings");
+  await page.getByLabel("هدف الخطوات اليومية").fill("9000");
+  await page.getByRole("button", { name: "حفظ الإعدادات" }).click();
+  await expect(page.getByText("حُفظت الإعدادات")).toBeVisible();
 
   await page.goto("/dashboard");
   await expect(page.getByText("استمري بالتقدم!")).toBeVisible({ timeout: 20000 });

@@ -1,24 +1,29 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { useApp } from "@/components/providers/AppProviders";
 import { ProgressRing } from "@/components/ui/ProgressRing";
 import { TrendChart } from "@/components/charts/TrendChart";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { DateStrip } from "@/components/ui/DateStrip";
+import { Modal } from "@/components/ui/Modal";
+import { StepsForm } from "@/components/steps/StepsForm";
 import { ArcGauge, MultiArcGauge } from "@/components/ui/ArcGauge";
 import { Bell, Flame, Footprints } from "lucide-react";
 import { adherencePercent, remaining, sumNutrients } from "@/lib/calc/nutrition";
 import { addDaysISO, endOfWeek, formatArabicDate, formatNumber, formatShortDate, startOfWeek, todayISO } from "@/lib/format";
 import { kgToDisplay, weightUnitLabel } from "@/lib/units";
-import { n } from "@/lib/db";
-import type { BodyLog, InbodyReport, MealEntry, WorkoutSession } from "@/lib/types";
+import { currentUserId, n } from "@/lib/db";
+import { stepsGoal, stepsPercent } from "@/lib/cardio";
+import type { BodyLog, CardioLog, DailySteps, InbodyReport, MealEntry, WorkoutSession } from "@/lib/types";
 import { errorMessage } from "@/lib/errors";
 
-export default function DashboardPage() {
+function DashboardInner() {
   const { profile, toast } = useApp();
+  const params = useSearchParams();
   const [meals, setMeals] = useState<MealEntry[]>([]);
   const [weekMeals, setWeekMeals] = useState<MealEntry[]>([]);
   const [prevMeals, setPrevMeals] = useState<MealEntry[]>([]);
@@ -27,8 +32,15 @@ export default function DashboardPage() {
   const [sessions, setSessions] = useState<WorkoutSession[]>([]);
   const [sessionVolume, setSessionVolume] = useState<{ date: string; volume: number }[]>([]);
   const [inbody, setInbody] = useState<InbodyReport[]>([]);
+  const [cardio, setCardio] = useState<CardioLog[]>([]);
+  const [stepsRow, setStepsRow] = useState<DailySteps | null>(null);
   const [loading, setLoading] = useState(true);
-  const [selectedDate, setSelectedDate] = useState(todayISO());
+  const [savingSteps, setSavingSteps] = useState(false);
+  const [stepsOpen, setStepsOpen] = useState(params.get("steps") === "1");
+  const requestedDate = params.get("date");
+  const [selectedDate, setSelectedDate] = useState(
+    requestedDate && /^\d{4}-\d{2}-\d{2}$/.test(requestedDate) ? requestedDate : todayISO(),
+  );
   const today = selectedDate;
 
   useEffect(() => {
@@ -41,9 +53,8 @@ export default function DashboardPage() {
     const from = addDaysISO(today, -55);
 
     async function load() {
-      setLoading(true);
       try {
-        const [mealRes, weekRes, prevRes, monthRes, logRes, sessionRes, inbodyRes] = await Promise.all([
+        const [mealRes, weekRes, prevRes, monthRes, logRes, sessionRes, inbodyRes, cardioRes, stepsRes] = await Promise.all([
           supabase.from("meal_entries").select("*").eq("entry_date", today),
           supabase.from("meal_entries").select("*").gte("entry_date", weekStart).lte("entry_date", weekEnd),
           supabase.from("meal_entries").select("*").gte("entry_date", prevStart).lte("entry_date", prevEnd),
@@ -51,8 +62,10 @@ export default function DashboardPage() {
           supabase.from("body_logs").select("*").order("logged_on", { ascending: true }),
           supabase.from("workout_sessions").select("*").gte("session_date", from).eq("status", "completed"),
           supabase.from("inbody_reports").select("*").order("report_date", { ascending: true }),
+          supabase.from("cardio_logs").select("*").gte("logged_on", prevStart).lte("logged_on", weekEnd),
+          supabase.from("daily_steps").select("*").eq("step_date", today).maybeSingle(),
         ]);
-        for (const res of [mealRes, weekRes, prevRes, monthRes, logRes, sessionRes, inbodyRes]) {
+        for (const res of [mealRes, weekRes, prevRes, monthRes, logRes, sessionRes, inbodyRes, cardioRes, stepsRes]) {
           if (res.error) throw res.error;
         }
         setMeals((mealRes.data ?? []) as MealEntry[]);
@@ -63,6 +76,8 @@ export default function DashboardPage() {
         const completed = (sessionRes.data ?? []) as WorkoutSession[];
         setSessions(completed);
         setInbody((inbodyRes.data ?? []) as InbodyReport[]);
+        setCardio((cardioRes.data ?? []) as CardioLog[]);
+        setStepsRow((stepsRes.data as DailySteps | null) ?? null);
         const sessionIds = completed.map((session) => session.id);
         if (sessionIds.length) {
           const { data: exerciseRows } = await supabase.from("workout_session_exercises").select("id, session_id").in("session_id", sessionIds);
@@ -107,6 +122,13 @@ export default function DashboardPage() {
   const weekEnd = endOfWeek(today, profile.week_start_day);
   const weekSessions = sessions.filter((s) => s.session_date >= weekStart && s.session_date <= weekEnd);
   const prevWeekSessions = sessions.filter((s) => s.session_date >= addDaysISO(weekStart, -7) && s.session_date < weekStart);
+  const weekCardio = cardio.filter((item) => item.logged_on >= weekStart && item.logged_on <= weekEnd);
+  const prevWeekCardio = cardio.filter((item) => item.logged_on >= addDaysISO(weekStart, -7) && item.logged_on < weekStart);
+  const weekCardioMinutes = weekCardio.reduce((sum, item) => sum + n(item.duration_minutes), 0);
+  const prevCardioMinutes = prevWeekCardio.reduce((sum, item) => sum + n(item.duration_minutes), 0);
+  const daySteps = stepsRow ? n(stepsRow.steps) : 0;
+  const goal = stepsGoal(profile.steps_goal);
+  const stepsPct = stepsPercent(daySteps, goal);
   const lastWeight = [...logs].reverse().find((log) => log.weight_kg != null);
   const lastMeasure = logs.at(-1);
   const unit = profile.weight_unit;
@@ -165,7 +187,7 @@ export default function DashboardPage() {
         <div className="mt-2 grid grid-cols-3 gap-2 text-center text-xs">
           <MiniStat icon={<Flame size={14} className="text-amber" />} label="السعرات" value={`${formatNumber(todayTotals.calories, 1)} / ${formatNumber(profile.calorie_target)}`} />
           <MiniStat icon={<Footprints size={14} className="text-lime-deep" />} label="البروتين" value={`${formatNumber(todayTotals.protein_g, 1)} / ${formatNumber(n(profile.protein_target_g))}`} />
-          <MiniStat icon={<Flame size={14} className="text-teal" />} label="التمارين" value={`${weekSessions.length} / ${Math.max(weekSessions.length, prevWeekSessions.length, 1)}`} />
+          <MiniStat icon={<Flame size={14} className="text-teal" />} label="مقاومة" value={`${weekSessions.length} / ${Math.max(weekSessions.length, prevWeekSessions.length, 1)}`} />
         </div>
       </section>
 
@@ -180,14 +202,31 @@ export default function DashboardPage() {
         <div className="mt-2 grid grid-cols-3 gap-2 text-center text-xs">
           <MiniStat icon={<Flame size={14} className="text-teal" />} label="السعرات" value={`${formatNumber(todayTotals.calories, 0)} / ${formatNumber(profile.calorie_target)}`} />
           <MiniStat icon={<Flame size={14} className="text-lime-deep" />} label="البروتين" value={`${formatNumber(todayTotals.protein_g, 1)} / ${formatNumber(n(profile.protein_target_g))}`} />
-          <MiniStat icon={<Footprints size={14} className="text-amber" />} label="الجلسات" value={`${weekSessions.length}`} />
+          <MiniStat icon={<Footprints size={14} className="text-amber" />} label="جلسات المقاومة" value={`${weekSessions.length}`} />
         </div>
       </section>
+
+      <button
+        type="button"
+        className="flex w-full items-center justify-between rounded-[28px] bg-teal px-4 py-3 text-right text-white"
+        onClick={() => setStepsOpen(true)}
+      >
+        <div className="flex items-center gap-3">
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-lime text-[#1e2a32]">
+            <Footprints size={20} />
+          </div>
+          <div>
+            <div className="stat-number text-[1.6rem]">{formatNumber(daySteps)}</div>
+            <div className="text-xs text-white/80">خطوات · الهدف {formatNumber(goal)}</div>
+          </div>
+        </div>
+        <ProgressRing value={stepsPct} label={`${stepsPct}%`} size={64} stroke={7} />
+      </button>
 
       <section className="flex items-center justify-between rounded-[28px] bg-teal px-4 py-3 text-white">
         <div className="flex items-center gap-3">
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-lime text-[#1e2a32]">
-            <Footprints size={20} />
+            <Flame size={20} />
           </div>
           <div>
             <div className="stat-number text-[1.6rem]">{formatNumber(todayTotals.calories, 0)}</div>
@@ -227,12 +266,21 @@ export default function DashboardPage() {
         <MacroCard title="الدهون" consumed={todayTotals.fat_g} target={n(profile.fat_target_g)} unit="غ" />
         <div className="card flex items-center justify-between p-4">
           <div>
-            <div className="text-sm text-muted">تمارين هذا الأسبوع</div>
+            <div className="text-sm text-muted">جلسات المقاومة هذا الأسبوع</div>
             <div className="mt-1 text-2xl font-bold">{weekSessions.length}</div>
             <div className="text-xs text-muted">مقابل {prevWeekSessions.length} الأسبوع السابق</div>
           </div>
           <ProgressRing value={Math.min(100, weekSessions.length * 20)} label={String(weekSessions.length)} sub="جلسة" />
         </div>
+      </section>
+
+      <section className="card flex items-center justify-between p-4">
+        <div>
+          <div className="text-sm text-muted">دقائق الكارديو هذا الأسبوع</div>
+          <div className="mt-1 text-2xl font-bold">{formatNumber(weekCardioMinutes, 1)}</div>
+          <div className="text-xs text-muted">{weekCardio.length} جلسة كارديو · مقابل {formatNumber(prevCardioMinutes, 1)} دقيقة الأسبوع السابق</div>
+        </div>
+        <ProgressRing value={Math.min(100, weekCardioMinutes)} label={String(Math.round(weekCardioMinutes))} sub="دقيقة" />
       </section>
 
       <section className="grid gap-3 sm:grid-cols-3">
@@ -253,7 +301,7 @@ export default function DashboardPage() {
         <InfoCard
           title="مقارنة الأسبوع"
           value={`${calorieDelta >= 0 ? "+" : ""}${formatNumber(calorieDelta)} سعرة`}
-          hint={`التمارين: ${workoutDelta >= 0 ? "+" : ""}${workoutDelta} عن الأسبوع السابق`}
+          hint={`جلسات المقاومة: ${workoutDelta >= 0 ? "+" : ""}${workoutDelta} عن الأسبوع السابق`}
         />
       </section>
 
@@ -293,7 +341,48 @@ export default function DashboardPage() {
           )}
         </div>
       </section>
+
+      <Modal open={stepsOpen} title="خطوات اليوم" onClose={() => setStepsOpen(false)}>
+        <DateStrip value={selectedDate} onChange={setSelectedDate} title="يوم الخطوات" />
+        <div className="mt-3">
+          <StepsForm
+            key={`${selectedDate}-${stepsRow?.steps ?? "empty"}`}
+            initial={stepsRow ? n(stepsRow.steps) : null}
+            goal={goal}
+            saving={savingSteps}
+            onSubmit={async (steps) => {
+              setSavingSteps(true);
+              try {
+                const supabase = createClient();
+                const userId = await currentUserId();
+                const { error } = await supabase.from("daily_steps").upsert(
+                  { user_id: userId, step_date: selectedDate, steps },
+                  { onConflict: "user_id,step_date" },
+                );
+                if (error) throw error;
+                toast("حُفظت الخطوات");
+                setStepsOpen(false);
+                const { data, error: readError } = await supabase.from("daily_steps").select("*").eq("step_date", selectedDate).maybeSingle();
+                if (readError) throw readError;
+                setStepsRow((data as DailySteps | null) ?? null);
+              } catch (err) {
+                toast(errorMessage(err, "تعذر حفظ الخطوات"), "err");
+              } finally {
+                setSavingSteps(false);
+              }
+            }}
+          />
+        </div>
+      </Modal>
     </div>
+  );
+}
+
+export default function DashboardPage() {
+  return (
+    <Suspense fallback={<p className="py-10 text-center text-muted">جارٍ تحميل لوحة التحكم...</p>}>
+      <DashboardInner />
+    </Suspense>
   );
 }
 

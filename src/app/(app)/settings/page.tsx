@@ -54,6 +54,10 @@ function SettingsForm({ profile }: { profile: Profile }) {
       toast(parsed.error.issues[0]?.message || "تحقق من الأهداف الغذائية", "err");
       return;
     }
+    if (!form.steps_goal || Number(form.steps_goal) <= 0) {
+      toast("هدف الخطوات يجب أن يكون أكبر من صفر", "err");
+      return;
+    }
     setSaving(true);
     try {
       const supabase = createClient();
@@ -70,6 +74,7 @@ function SettingsForm({ profile }: { profile: Profile }) {
         protein_target_g: form.protein_target_g,
         carbs_target_g: form.carbs_target_g,
         fat_target_g: form.fat_target_g,
+        steps_goal: form.steps_goal ?? 8000,
         weight_unit: form.weight_unit,
         length_unit: form.length_unit,
         week_start_day: form.week_start_day,
@@ -180,6 +185,7 @@ function SettingsForm({ profile }: { profile: Profile }) {
         <label className="text-sm">هدف البروتين<input className="field mt-1" type="number" step="0.1" value={form.protein_target_g ?? 120} onChange={(e) => set("protein_target_g", Number(e.target.value))} /></label>
         <label className="text-sm">هدف الكربوهيدرات<input className="field mt-1" type="number" step="0.1" value={form.carbs_target_g ?? 200} onChange={(e) => set("carbs_target_g", Number(e.target.value))} /></label>
         <label className="text-sm">هدف الدهون<input className="field mt-1" type="number" step="0.1" value={form.fat_target_g ?? 65} onChange={(e) => set("fat_target_g", Number(e.target.value))} /></label>
+        <label className="text-sm">هدف الخطوات اليومية<input className="field mt-1" type="number" min="1" step="1" value={form.steps_goal ?? 8000} onChange={(e) => set("steps_goal", Number(e.target.value))} /></label>
         <label className="text-sm">وحدة الوزن
           <select className="field mt-1" value={weightUnit} onChange={(e) => set("weight_unit", e.target.value as WeightUnit)}>
             <option value="kg">كغ</option>

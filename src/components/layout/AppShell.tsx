@@ -16,6 +16,7 @@ import {
   Database,
   LayoutGrid,
   Flame,
+  Footprints,
   Scale,
   Utensils,
 } from "lucide-react";
@@ -122,13 +123,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {quickOpen ? (
         <div className="fixed inset-0 z-40 bg-black/40 lg:hidden" onClick={() => setQuickOpen(false)}>
-          <div className="absolute inset-x-0 bottom-0 rounded-t-[32px] bg-elev p-4" onClick={(event) => event.stopPropagation()}>
+          <div className="absolute inset-x-0 bottom-0 rounded-t-[32px] bg-elev p-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]" onClick={(event) => event.stopPropagation()}>
             <div className="mb-4 text-center font-extrabold">إضافة سريعة</div>
-            <div className="grid grid-cols-4 gap-2 pb-2">
-              <QuickIcon href="/nutrition?add=1" label="أكل" tone="teal" onClick={() => setQuickOpen(false)}><Utensils size={26} /></QuickIcon>
-              <QuickIcon href="/workouts" label="تمرين" tone="lime" onClick={() => setQuickOpen(false)}><Dumbbell size={26} /></QuickIcon>
-              <QuickIcon href="/body?add=1" label="وزن/قياس" tone="amber" onClick={() => setQuickOpen(false)}><Scale size={26} /></QuickIcon>
-              <QuickIcon href="/inbody?add=1" label="InBody" tone="teal" onClick={() => setQuickOpen(false)}><ScanLine size={26} /></QuickIcon>
+            <div className="grid grid-cols-5 gap-1 pb-2">
+              <QuickIcon href="/nutrition?add=1" label="أكل" tone="teal" onClick={() => setQuickOpen(false)}><Utensils size={24} /></QuickIcon>
+              <QuickIcon href="/workouts?choose=1" label="تمرين" tone="lime" onClick={() => setQuickOpen(false)}><Dumbbell size={24} /></QuickIcon>
+              <QuickIcon href="/dashboard?steps=1" label="خطوات" tone="amber" onClick={() => setQuickOpen(false)}><Footprints size={24} /></QuickIcon>
+              <QuickIcon href="/body?add=1" label="وزن/قياس" tone="amber" onClick={() => setQuickOpen(false)}><Scale size={24} /></QuickIcon>
+              <QuickIcon href="/inbody?add=1" label="InBody" tone="teal" onClick={() => setQuickOpen(false)}><ScanLine size={24} /></QuickIcon>
             </div>
           </div>
         </div>
@@ -195,7 +197,7 @@ function QuickIcon({
   const circle = tone === "lime" ? "bg-lime text-[#1e2a32]" : tone === "amber" ? "bg-amber text-white" : "bg-teal text-white";
   return (
     <Link href={href} onClick={onClick} aria-label={label} className="flex flex-col items-center gap-1">
-      <span className={`flex h-16 w-16 items-center justify-center rounded-full ${circle}`}>{children}</span>
+      <span className={`flex h-14 w-14 items-center justify-center rounded-full ${circle}`}>{children}</span>
       <span className="text-[11px] font-bold text-muted">{label}</span>
     </Link>
   );

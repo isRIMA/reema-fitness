@@ -6,6 +6,8 @@ import { formatLastTime } from "../../src/lib/exercise-media";
 import { analyzeBodyComposition, delta } from "../../src/lib/calc/compare";
 import { parseInbodyText } from "../../src/lib/ocr";
 import { displayToKg, kgToDisplay } from "../../src/lib/units";
+import { cardioTitle, stepsGoal, stepsPercent } from "../../src/lib/cardio";
+import { cardioLogSchema, dailyStepsSchema } from "../../src/lib/validations";
 
 describe("nutrition scaling", () => {
   it("scales a per-100g food to 150g", () => {
@@ -168,5 +170,21 @@ describe("units", () => {
   it("stores metric and converts for display", () => {
     expect(kgToDisplay(10, "lb")).toBeCloseTo(22.046, 2);
     expect(displayToKg(22.046226218, "lb")).toBeCloseTo(10, 3);
+  });
+});
+
+describe("cardio and steps", () => {
+  it("uses a custom cardio name and a default steps goal", () => {
+    expect(cardioTitle({ cardio_type: "walking", custom_name: null })).toBe("مشي");
+    expect(cardioTitle({ cardio_type: "other", custom_name: "مشي بميل" })).toBe("مشي بميل");
+    expect(stepsGoal(undefined)).toBe(8000);
+    expect(stepsPercent(4000, 8000)).toBe(50);
+  });
+
+  it("requires duration and a custom name for other cardio", () => {
+    expect(cardioLogSchema.safeParse({ cardio_type: "walking", duration_minutes: 20 }).success).toBe(true);
+    expect(cardioLogSchema.safeParse({ cardio_type: "other", duration_minutes: 20 }).success).toBe(false);
+    expect(dailyStepsSchema.safeParse({ steps: 3695 }).success).toBe(true);
+    expect(dailyStepsSchema.safeParse({ steps: -1 }).success).toBe(false);
   });
 });

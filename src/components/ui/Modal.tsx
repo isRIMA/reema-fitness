@@ -27,7 +27,7 @@ export function Modal({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-3 sm:items-center">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:items-center">
       <button className="absolute inset-0 cursor-default" aria-label="إغلاق" onClick={onClose} />
       <div
         className={`card relative z-10 max-h-[90vh] w-full overflow-y-auto rounded-t-[32px] p-4 sm:rounded-[32px] sm:p-5 ${wide ? "sm:max-w-3xl" : "sm:max-w-lg"}`}

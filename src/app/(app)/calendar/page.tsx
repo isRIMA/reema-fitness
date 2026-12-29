@@ -9,7 +9,8 @@ import { DateStrip } from "@/components/ui/DateStrip";
 import { currentUserId, n } from "@/lib/db";
 import { formatArabicDate, formatNumber, monthLabel, parseISODate, toISODate, todayISO } from "@/lib/format";
 import { adherencePercent, sumNutrients } from "@/lib/calc/nutrition";
-import { MEAL_LABELS, type BodyLog, type MealEntry, type WorkoutSession } from "@/lib/types";
+import { cardioTitle } from "@/lib/cardio";
+import { MEAL_LABELS, type BodyLog, type CardioLog, type DailySteps, type MealEntry, type WorkoutSession } from "@/lib/types";
 
 export default function CalendarPage() {
   const { profile, toast } = useApp();
@@ -19,6 +20,8 @@ export default function CalendarPage() {
   const [meals, setMeals] = useState<MealEntry[]>([]);
   const [logs, setLogs] = useState<BodyLog[]>([]);
   const [sessions, setSessions] = useState<WorkoutSession[]>([]);
+  const [cardio, setCardio] = useState<CardioLog[]>([]);
+  const [steps, setSteps] = useState<DailySteps[]>([]);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [selected, setSelected] = useState<string | null>(null);
   const [noteDraft, setNoteDraft] = useState("");
@@ -28,19 +31,23 @@ export default function CalendarPage() {
 
   async function load() {
     const supabase = createClient();
-    const [mealRes, logRes, sessionRes, noteRes] = await Promise.all([
+    const [mealRes, logRes, sessionRes, noteRes, cardioRes, stepsRes] = await Promise.all([
       supabase.from("meal_entries").select("*").gte("entry_date", from).lte("entry_date", to),
       supabase.from("body_logs").select("*").gte("logged_on", from).lte("logged_on", to),
       supabase.from("workout_sessions").select("*").gte("session_date", from).lte("session_date", to).eq("status", "completed"),
       supabase.from("day_notes").select("*").gte("note_date", from).lte("note_date", to),
+      supabase.from("cardio_logs").select("*").gte("logged_on", from).lte("logged_on", to),
+      supabase.from("daily_steps").select("*").gte("step_date", from).lte("step_date", to),
     ]);
-    if (mealRes.error || logRes.error || sessionRes.error || noteRes.error) {
+    if (mealRes.error || logRes.error || sessionRes.error || noteRes.error || cardioRes.error || stepsRes.error) {
       toast("تعذر تحميل التقويم", "err");
       return;
     }
     setMeals((mealRes.data ?? []) as MealEntry[]);
     setLogs((logRes.data ?? []) as BodyLog[]);
     setSessions((sessionRes.data ?? []) as WorkoutSession[]);
+    setCardio((cardioRes.data ?? []) as CardioLog[]);
+    setSteps((stepsRes.data ?? []) as DailySteps[]);
     const map: Record<string, string> = {};
     for (const row of noteRes.data ?? []) map[row.note_date] = row.notes;
     setNotes(map);
@@ -116,6 +123,7 @@ export default function CalendarPage() {
           const calories = dayMealsForCell.reduce((sum, meal) => sum + n(meal.calories), 0);
           const protein = dayMealsForCell.reduce((sum, meal) => sum + n(meal.protein_g), 0);
           const workout = sessions.some((session) => session.session_date === date);
+          const didCardio = cardio.some((item) => item.logged_on === date);
           const weight = logs.some((log) => log.logged_on === date && log.weight_kg != null);
           return (
             <button
@@ -126,7 +134,7 @@ export default function CalendarPage() {
               <div className="font-bold">{parseISODate(date).getDate()}</div>
               <div>{calories ? `${Math.round(calories)} سعرة` : "—"}</div>
               <div>ب {adherencePercent(protein, n(profile.protein_target_g))}%</div>
-              <div>{workout ? "تمرين" : ""} {weight ? "وزن" : ""}</div>
+              <div>{workout ? "مقاومة" : ""} {didCardio ? "كارديو" : ""} {weight ? "وزن" : ""}</div>
             </button>
           );
         })}
@@ -141,7 +149,13 @@ export default function CalendarPage() {
               title="تفاصيل اليوم"
             />
             <p className="text-sm">السعرات {formatNumber(dayTotals.calories)} · البروتين {formatNumber(dayTotals.protein_g, 1)} غ ({adherencePercent(dayTotals.protein_g, n(profile.protein_target_g))}%)</p>
-            <p className="text-sm">التمرين: {sessions.some((session) => session.session_date === selected) ? "تم" : "لا"} · الوزن: {logs.some((log) => log.logged_on === selected && log.weight_kg != null) ? "مسجّل" : "غير مسجّل"}</p>
+            <p className="text-sm">المقاومة: {sessions.some((session) => session.session_date === selected) ? "تم" : "لا"} · الكارديو: {cardio.some((item) => item.logged_on === selected) ? "تم" : "لا"} · الوزن: {logs.some((log) => log.logged_on === selected && log.weight_kg != null) ? "مسجّل" : "غير مسجّل"}</p>
+            <p className="text-sm">الخطوات: {steps.find((row) => row.step_date === selected) ? formatNumber(n(steps.find((row) => row.step_date === selected)!.steps)) : "غير مسجّلة"}</p>
+            <ul className="space-y-1 text-sm">
+              {cardio.filter((item) => item.logged_on === selected).map((item) => (
+                <li key={item.id}>{cardioTitle(item)} · {formatNumber(n(item.duration_minutes), 1)} دقيقة</li>
+              ))}
+            </ul>
             <ul className="space-y-1 text-sm">
               {dayMeals.map((meal) => (
                 <li key={meal.id}>{MEAL_LABELS[meal.meal_type]} · {meal.name} · {formatNumber(n(meal.calories))} سعرة</li>
@@ -152,7 +166,8 @@ export default function CalendarPage() {
               <button className="btn btn-primary" onClick={() => void saveNote()}>حفظ الملاحظة</button>
               <Link className="btn btn-ghost" href={`/nutrition?date=${selected}`}>تعديل التغذية</Link>
               <Link className="btn btn-ghost" href={`/body?date=${selected}`}>تعديل القياسات</Link>
-              <Link className="btn btn-ghost" href="/workouts">التمارين</Link>
+              <Link className="btn btn-ghost" href={`/workouts?date=${selected}`}>التمارين</Link>
+              <Link className="btn btn-ghost" href={`/dashboard?date=${selected}&steps=1`}>الخطوات</Link>
             </div>
           </div>
         ) : null}

@@ -17,3 +17,30 @@ export const profileTargetsSchema = z.object({
   carbs_target_g: z.coerce.number().min(0),
   fat_target_g: z.coerce.number().min(0),
 });
+
+export const cardioLogSchema = z.object({
+  cardio_type: z.enum([
+    "walking",
+    "brisk_walking",
+    "running",
+    "cycling",
+    "elliptical",
+    "stairs",
+    "swimming",
+    "other",
+  ]),
+  custom_name: z.string().trim().optional(),
+  duration_minutes: z.coerce.number().positive("المدة يجب أن تكون أكبر من صفر"),
+  distance_km: z.coerce.number().min(0).optional().nullable(),
+  calories_burned: z.coerce.number().min(0).optional().nullable(),
+  incline_or_speed: z.string().trim().optional().nullable(),
+  notes: z.string().trim().optional().nullable(),
+}).superRefine((value, ctx) => {
+  if (value.cardio_type === "other" && !value.custom_name) {
+    ctx.addIssue({ code: "custom", message: "اكتبي اسم الكارديو", path: ["custom_name"] });
+  }
+});
+
+export const dailyStepsSchema = z.object({
+  steps: z.coerce.number().int("الخطوات يجب أن تكون رقماً صحيحاً").min(0, "الخطوات لا يمكن أن تكون سالبة"),
+});

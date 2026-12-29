@@ -27,6 +27,8 @@ const LABELS: Record<string, string> = {
   workout_session_exercises: "تمارين الجلسات",
   workout_sets: "المجموعات",
   day_notes: "ملاحظات الأيام",
+  cardio_logs: "سجل الكارديو",
+  daily_steps: "الخطوات اليومية",
 };
 
 export default function DataPage() {

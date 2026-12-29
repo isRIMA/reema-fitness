@@ -13,7 +13,7 @@ import { setVolume } from "@/lib/calc/progression";
 import type { WorkoutSet } from "@/lib/types";
 import { sumNutrients } from "@/lib/calc/nutrition";
 import { delta, formatDelta } from "@/lib/calc/compare";
-import type { BodyLog, InbodyReport, MealEntry, WorkoutPlan, WorkoutPlanDay, WorkoutSession } from "@/lib/types";
+import type { BodyLog, CardioLog, DailySteps, InbodyReport, MealEntry, WorkoutPlan, WorkoutPlanDay, WorkoutSession } from "@/lib/types";
 
 export default function AnalyticsPage() {
   const { profile, toast } = useApp();
@@ -30,12 +30,14 @@ export default function AnalyticsPage() {
   const [days, setDays] = useState<WorkoutPlanDay[]>([]);
   const [sets, setSets] = useState<WorkoutSet[]>([]);
   const [sessionExercises, setSessionExercises] = useState<{ id: string; session_id: string }[]>([]);
+  const [cardio, setCardio] = useState<CardioLog[]>([]);
+  const [steps, setSteps] = useState<DailySteps[]>([]);
 
   useEffect(() => {
     if (!profile) return;
     const supabase = createClient();
     async function load() {
-      const [mealRes, logRes, sessionRes, inbodyRes, planRes, dayRes, setRes, exerciseRes] = await Promise.all([
+      const [mealRes, logRes, sessionRes, inbodyRes, planRes, dayRes, setRes, exerciseRes, cardioRes, stepsRes] = await Promise.all([
         supabase.from("meal_entries").select("*"),
         supabase.from("body_logs").select("*").order("logged_on"),
         supabase.from("workout_sessions").select("*").eq("status", "completed"),
@@ -44,8 +46,10 @@ export default function AnalyticsPage() {
         supabase.from("workout_plan_days").select("*"),
         supabase.from("workout_sets").select("*").eq("is_done", true),
         supabase.from("workout_session_exercises").select("id, session_id"),
+        supabase.from("cardio_logs").select("*"),
+        supabase.from("daily_steps").select("*").order("step_date"),
       ]);
-      if (mealRes.error || logRes.error || sessionRes.error || inbodyRes.error || planRes.error || dayRes.error || setRes.error || exerciseRes.error) {
+      if (mealRes.error || logRes.error || sessionRes.error || inbodyRes.error || planRes.error || dayRes.error || setRes.error || exerciseRes.error || cardioRes.error || stepsRes.error) {
         toast("تعذر تحميل التحليلات", "err");
         return;
       }
@@ -57,6 +61,8 @@ export default function AnalyticsPage() {
       setDays((dayRes.data ?? []) as WorkoutPlanDay[]);
       setSets((setRes.data ?? []) as WorkoutSet[]);
       setSessionExercises((exerciseRes.data ?? []) as { id: string; session_id: string }[]);
+      setCardio((cardioRes.data ?? []) as CardioLog[]);
+      setSteps((stepsRes.data ?? []) as DailySteps[]);
     }
     void load();
   }, [profile, toast]);
@@ -68,7 +74,8 @@ export default function AnalyticsPage() {
     return { from, to };
   }, [mode, profile, from, to]);
 
-  const stats = useMemo(() => summarize(range.from, range.to, meals, logs, sessions, inbody, plans, days, sets, sessionExercises), [range, meals, logs, sessions, inbody, plans, days, sets, sessionExercises]);
+  const weekStartDay = profile?.week_start_day ?? 6;
+  const stats = useMemo(() => summarize(range.from, range.to, meals, logs, sessions, inbody, plans, days, sets, sessionExercises, cardio, steps, weekStartDay), [range, meals, logs, sessions, inbody, plans, days, sets, sessionExercises, cardio, steps, weekStartDay]);
   const previousRange = useMemo(() => {
     if (mode === "week") return { from: addDaysISO(range.from, -7), to: addDaysISO(range.to, -7) };
     if (mode === "month") {
@@ -77,14 +84,19 @@ export default function AnalyticsPage() {
     }
     return null;
   }, [mode, range]);
-  const previousStats = previousRange ? summarize(previousRange.from, previousRange.to, meals, logs, sessions, inbody, plans, days, sets, sessionExercises) : null;
-  const other = compareFrom && compareTo ? summarize(compareFrom, compareTo, meals, logs, sessions, inbody, plans, days, sets, sessionExercises) : null;
+  const previousStats = previousRange ? summarize(previousRange.from, previousRange.to, meals, logs, sessions, inbody, plans, days, sets, sessionExercises, cardio, steps, weekStartDay) : null;
+  const other = compareFrom && compareTo ? summarize(compareFrom, compareTo, meals, logs, sessions, inbody, plans, days, sets, sessionExercises, cardio, steps, weekStartDay) : null;
   const weightUnit = profile?.weight_unit ?? "kg";
 
   const daily = eachDate(range.from, range.to).map((date) => ({
     date: formatShortDate(date),
     calories: Math.round(meals.filter((meal) => meal.entry_date === date).reduce((sum, meal) => sum + n(meal.calories), 0)),
   }));
+  const dailySteps = eachDate(range.from, range.to).map((date) => ({
+    date: formatShortDate(date),
+    steps: steps.find((row) => row.step_date === date)?.steps ?? 0,
+  }));
+  const weeklyCardio = weeklyCardioSeries(range.from, range.to, weekStartDay, cardio);
 
   if (!profile) return <p className="py-10 text-center text-muted">جارٍ التحميل...</p>;
 
@@ -126,7 +138,7 @@ export default function AnalyticsPage() {
         <Stat title="متوسط البروتين" value={`${formatNumber(stats.avgProtein, 1)} غ`} />
         <Stat title="متوسط الكارب" value={`${formatNumber(stats.avgCarbs, 1)} غ`} />
         <Stat title="متوسط الدهون" value={`${formatNumber(stats.avgFat, 1)} غ`} />
-        <Stat title="أيام التدريب" value={String(stats.trainingDays)} />
+        <Stat title="أيام المقاومة" value={String(stats.trainingDays)} />
         <Stat title="الالتزام بالخطة" value={`${stats.adherence}%`} />
         <Stat title="متوسط الوزن" value={stats.avgWeight == null ? "—" : `${formatNumber(kgToDisplay(stats.avgWeight, weightUnit) ?? 0, 1)} ${weightUnitLabel(weightUnit)}`} />
         <Stat title="تغير الوزن" value={formatDelta(stats.weightChange, "كغ")} />
@@ -134,14 +146,28 @@ export default function AnalyticsPage() {
         <Stat title="تغير الصدر" value={formatDelta(stats.chestChange, "سم")} />
         <Stat title="تغير العضل" value={formatDelta(stats.muscleChange, "كغ")} />
         <Stat title="تغير الدهون" value={formatDelta(stats.fatChange, "كغ")} />
-        <Stat title="جلسات مكتملة" value={String(stats.sessions)} />
+        <Stat title="جلسات مقاومة مكتملة" value={String(stats.sessions)} />
         <Stat title="حجم التمرين" value={formatNumber(stats.volume)} />
         <Stat title="أيام مسجّلة غذائياً" value={String(stats.loggedDays)} />
+        <Stat title="دقائق الكارديو" value={formatNumber(stats.cardioMinutes, 1)} />
+        <Stat title="جلسات الكارديو" value={String(stats.cardioSessions)} />
+        <Stat title="متوسط الخطوات" value={stats.avgSteps == null ? "—" : formatNumber(stats.avgSteps)} />
+        <Stat title="متوسط الخطوات الأسبوعي" value={stats.weeklyAvgSteps == null ? "—" : formatNumber(stats.weeklyAvgSteps)} />
       </div>
 
       <section className="card p-4">
         <h2 className="mb-2 font-bold">السعرات اليومية</h2>
         <TrendChart data={daily} xKey="date" yKey="calories" kind="bar" />
+      </section>
+
+      <section className="card p-4">
+        <h2 className="mb-2 font-bold">الخطوات اليومية</h2>
+        <TrendChart data={dailySteps} xKey="date" yKey="steps" kind="bar" color="var(--lime-deep)" />
+      </section>
+
+      <section className="card p-4">
+        <h2 className="mb-2 font-bold">دقائق الكارديو أسبوعياً</h2>
+        <TrendChart data={weeklyCardio} xKey="date" yKey="minutes" kind="bar" color="var(--amber)" />
       </section>
 
       {previousStats && previousRange ? (
@@ -150,7 +176,9 @@ export default function AnalyticsPage() {
           <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
             <p>متوسط السعرات: {formatDelta(delta(stats.avgCalories, previousStats.avgCalories))}</p>
             <p>متوسط البروتين: {formatDelta(delta(stats.avgProtein, previousStats.avgProtein), "غ")}</p>
-            <p>أيام التدريب: {formatDelta(delta(stats.trainingDays, previousStats.trainingDays))}</p>
+            <p>أيام المقاومة: {formatDelta(delta(stats.trainingDays, previousStats.trainingDays))}</p>
+            <p>دقائق الكارديو: {formatDelta(delta(stats.cardioMinutes, previousStats.cardioMinutes))}</p>
+            <p>جلسات الكارديو: {formatDelta(delta(stats.cardioSessions, previousStats.cardioSessions))}</p>
             <p>تغير الوزن: {formatDelta(stats.weightChange, "كغ")} مقابل {formatDelta(previousStats.weightChange, "كغ")}</p>
             <p>العضل: {formatDelta(stats.muscleChange, "كغ")} مقابل {formatDelta(previousStats.muscleChange, "كغ")}</p>
             <p>الدهون: {formatDelta(stats.fatChange, "كغ")} مقابل {formatDelta(previousStats.fatChange, "كغ")}</p>
@@ -164,7 +192,8 @@ export default function AnalyticsPage() {
           <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
             <p>السعرات: {formatDelta(delta(stats.avgCalories, other.avgCalories))}</p>
             <p>البروتين: {formatDelta(delta(stats.avgProtein, other.avgProtein), "غ")}</p>
-            <p>أيام التدريب: {formatDelta(delta(stats.trainingDays, other.trainingDays))}</p>
+            <p>أيام المقاومة: {formatDelta(delta(stats.trainingDays, other.trainingDays))}</p>
+            <p>دقائق الكارديو: {formatDelta(delta(stats.cardioMinutes, other.cardioMinutes))}</p>
             <p>متوسط الوزن: {formatDelta(delta(stats.avgWeight, other.avgWeight), "كغ")}</p>
             <p>العضل: {formatDelta(delta(stats.muscleChange?.absolute ?? null, other.muscleChange?.absolute ?? null), "كغ")}</p>
             <p>الدهون: {formatDelta(delta(stats.fatChange?.absolute ?? null, other.fatChange?.absolute ?? null), "كغ")}</p>
@@ -199,6 +228,9 @@ function summarize(
   days: WorkoutPlanDay[],
   sets: WorkoutSet[],
   sessionExercises: { id: string; session_id: string }[],
+  cardio: CardioLog[],
+  steps: DailySteps[],
+  weekStartDay: number,
 ) {
   const rangeMeals = meals.filter((meal) => meal.entry_date >= from && meal.entry_date <= to);
   const loggedDays = new Set(rangeMeals.map((meal) => meal.entry_date)).size || 1;
@@ -239,5 +271,44 @@ function summarize(
     muscleChange: rangeInbody.length >= 2 ? delta(rangeInbody.at(-1)!.smm_kg, rangeInbody[0].smm_kg) : null,
     fatChange: rangeInbody.length >= 2 ? delta(rangeInbody.at(-1)!.body_fat_mass_kg, rangeInbody[0].body_fat_mass_kg) : null,
     loggedDays: new Set(rangeMeals.map((meal) => meal.entry_date)).size,
+    cardioMinutes: cardio.filter((item) => item.logged_on >= from && item.logged_on <= to).reduce((sum, item) => sum + n(item.duration_minutes), 0),
+    cardioSessions: cardio.filter((item) => item.logged_on >= from && item.logged_on <= to).length,
+    avgSteps: averageSteps(steps.filter((row) => row.step_date >= from && row.step_date <= to)),
+    weeklyAvgSteps: weeklyAverageSteps(from, to, weekStartDay, steps),
   };
+}
+
+function averageSteps(rows: DailySteps[]): number | null {
+  if (!rows.length) return null;
+  return rows.reduce((sum, row) => sum + n(row.steps), 0) / rows.length;
+}
+
+function weeklyAverageSteps(from: string, to: string, weekStartDay: number, steps: DailySteps[]): number | null {
+  const weeks = new Map<string, number[]>();
+  for (const row of steps) {
+    if (row.step_date < from || row.step_date > to) continue;
+    const week = startOfWeek(row.step_date, weekStartDay);
+    const list = weeks.get(week) ?? [];
+    list.push(n(row.steps));
+    weeks.set(week, list);
+  }
+  if (!weeks.size) return null;
+  const averages = [...weeks.values()].map((values) => values.reduce((sum, value) => sum + value, 0) / values.length);
+  return averages.reduce((sum, value) => sum + value, 0) / averages.length;
+}
+
+function weeklyCardioSeries(from: string, to: string, weekStartDay: number, cardio: CardioLog[]) {
+  const buckets = new Map<string, number>();
+  for (const date of eachDate(from, to)) {
+    const week = startOfWeek(date, weekStartDay);
+    buckets.set(week, buckets.get(week) ?? 0);
+  }
+  for (const item of cardio) {
+    if (item.logged_on < from || item.logged_on > to) continue;
+    const week = startOfWeek(item.logged_on, weekStartDay);
+    buckets.set(week, (buckets.get(week) ?? 0) + n(item.duration_minutes));
+  }
+  return [...buckets.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([date, minutes]) => ({ date: formatShortDate(date), minutes: Math.round(minutes) }));
 }

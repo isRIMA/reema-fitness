@@ -32,6 +32,37 @@ export type Profile = {
   reminder_nutrition: boolean;
   reminder_workout: boolean;
   reminder_weight: boolean;
+  steps_goal: number;
+};
+
+export type CardioType =
+  | "walking"
+  | "brisk_walking"
+  | "running"
+  | "cycling"
+  | "elliptical"
+  | "stairs"
+  | "swimming"
+  | "other";
+
+export type CardioLog = {
+  id: string;
+  user_id: string;
+  logged_on: string;
+  cardio_type: CardioType;
+  custom_name: string | null;
+  duration_minutes: number;
+  distance_km: number | null;
+  calories_burned: number | null;
+  incline_or_speed: string | null;
+  notes: string | null;
+};
+
+export type DailySteps = {
+  id: string;
+  user_id: string;
+  step_date: string;
+  steps: number;
 };
 
 export type Food = {
